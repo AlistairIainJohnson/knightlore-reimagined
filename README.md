@@ -1,8 +1,8 @@
 # Knight Lore Reimagined — Modern 3D Filmation Engine (Godot 4.7.2)
 
-A modern 3D reimagining of Ultimate Play the Game's 1984 ZX Spectrum isometric classic ***Knight Lore***, built on a reusable, data-driven **Filmation 3D Foundation** for **Godot 4.7.2 Standard (`Forward+` / `Jolt Physics 3D`)** on macOS Apple Silicon (`Metal 4.0`) and cross-platform desktops.
+A modern 3D reimagining of Ultimate Play the Game's 1984 ZX Spectrum isometric classic ***Knight Lore***, built on a reusable, data-driven **Filmation 3D Foundation** for **Godot 4.7.2 Standard (`Forward+` / `Jolt Physics 3D`)** on macOS Apple Silicon (`Metal 4.0`), cross-platform desktops, and **Web (`WebGL 2` / `gl_compatibility`)**.
 
-Launching the project boots directly into **Knight Lore Reimagined** (`game/knight_lore_game.tscn`), featuring all 128 interconnected chambers, a 40-day Sun/Moon Sabreman/Werewolf transformation cycle, 14-charm cauldron quest, 29 config-driven entity behaviors, genuine offline-rendered orchestral music & biome soundscapes, and a dynamic parchment-scroll HUD.
+Launching the project boots directly into **Knight Lore Reimagined** (`game/knight_lore_game.tscn`), featuring an animated parchment splash & title menu, all 128 interconnected chambers, a 40-day Sun/Moon Sabreman/Werewolf transformation cycle, 14-charm cauldron quest, 29 config-driven entity behaviors, an interactive 128-room map & hint solver, 3-slot save/load, genuine offline-rendered orchestral music & biome soundscapes, and a dynamic parchment-scroll HUD.
 
 *(The original 4-room foundation tech demo remains preserved at `game/main_game.tscn`.)*
 
@@ -15,10 +15,13 @@ Launching the project boots directly into **Knight Lore Reimagined** (`game/knig
   - **40-Day Day/Night Meta-Loop (`KnightLoreSession`)**: Smooth Sun/Moon cycle (`DayNightDial` sky-arch HUD) transforming Sabreman between Explorer (human) and Werewolf (night jump boost, tracked by Room 136 Melkhior's homing Repel Spells).
   - **3-Slot Rotating Inventory & Quest Progression**: Collect and drop charms (`E` / `Enter`) into Melkhior's Cauldron (Room 136) in the sequence revealed by rising cauldron hint bubbles.
   - **29 Config-Driven Entity Behaviors (`KlRoomDirector`)**: Pushable/pullable blocks & tables, dropping blocks, collapsing spikes, portcullis gates, patrolling guards, bouncing/falling spiked balls, gargoyles, fire, and ghosts driven by `data/knight_lore/entities.json`.
+  - **Interactive World Map, Room Solver & Persistence (`game/ui/`)**: 16×16 world map (`KnightLoreMapDialog`, `M`) with room inspector, puzzle hint & pathfinding solver (`KnightLoreHintDialog` / `KlRoomSolver`, `H`), story prologue (`KnightLorePrologueDialog`), 3-slot JSON save/load (`KnightLoreSaveLoadDialog`), and runtime Settings (`KnightLoreSettingsDialog` — Starting Lives, Music/SFX volume, Invulnerability, Jump Boost, and **Atmosphere FX** performance toggle).
 - **Authentic Orthographic Camera & Diorama Lighting (`core/camera/`, `core/lighting/`)**:
   - Default **True Isometric** (`yaw = 45°`, `pitch = -35.2644°`) with live toggle (`F1`) to **2:1 Dimetric** (`pitch = -30.0°`), auto-framed per chamber.
-  - Pre-baked `VoxelGI` (`data/knight_lore/voxel_gi/*.res`) + `SSAO` + `SSIL` + `AgX` tonemapping + `DirectionalLight3D` orthogonal shadows (`SDFGI` disabled).
-  - Camera-ray AABB gated 8×8 Bayer cutaway dithering (`core/shaders/foreground_cutaway.gdshader`) on foreground arches and tall props with opaque `ShadowCaster` siblings, plus procedural running-bond flagstones (`dungeon_floor.gdshader`) and organic woodland floors (`forest_floor.gdshader`).
+  - Pre-baked `VoxelGI` (`data/knight_lore/voxel_gi/*.res`) + `SSAO` + `SSIL` + `AgX` tonemapping + `DirectionalLight3D` orthogonal shadows (`SDFGI` disabled), with optional volumetric fog & soft area-light shadows via **Settings → Atmosphere FX**.
+  - Camera-ray AABB gated 8×8 Bayer cutaway dithering (`core/shaders/foreground_cutaway.gdshader`) on foreground arches and tall props with opaque `ShadowCaster` siblings, single-mesh procedural running-bond flagstones (`dungeon_floor.gdshader`), and texture-backed woodland floors (`forest_floor.gdshader`) composited over a 2D parchment backdrop via a transparent `SubViewport`.
+- **WebGL 2 & Web Audio Support (`web/shell.html`, `export_presets.cfg`)**:
+  - Custom HTML5 shell with a click-to-start `AudioContext` user-gesture gate, `Stream` web audio playback (`default_playback_type.web = 0`), per-body cutaway shader uniforms (avoiding WebGL 2's 1024 instance-uniform cap), and automated GitHub Actions Web export.
 - **Genuine Offline-Rendered Orchestral Score & Natural Soundscapes (`core/audio/`, `tools/audio_pipeline/`)**:
   - De-interleaved Knight Lore motifs arranged for symphony orchestra, rendered offline via **FluidSynth** + `GeneralUser GS` into normalized `.ogg` cues (`assets/audio/music/`).
   - Synthesized 30 s woodland & dungeon ambience loops (`KlAmbienceDirector`) and 24 `.wav` SFX routed through biome-aware `RoomFX` dungeon slapback/reverb buses (`data/knight_lore/audio_score.json`, `audio_soundscapes.json`).
@@ -39,8 +42,10 @@ Launching the project boots directly into **Knight Lore Reimagined** (`game/knig
 | Grab & Pull Pushable Blocks |Hold `Shift` + Move |
 | Toggle Control Mode (Directional / Rotational) | `Tab` |
 | Toggle Camera Projection (Isometric / 2:1 Dimetric) | `F1` |
+| World Map Overlay | `M` |
+| Room Hint & Solver | `H` |
 | Pause Menu | `Esc` / `P` |
-| Mute / Unmute Audio | `M` |
+| Mute / Unmute Audio | `N` |
 | Quick Restart Session | `R` |
 
 ### Developer & Debug Launch Options
@@ -62,7 +67,7 @@ FILMATION_KL_ROOM=136 FILMATION_CAPTURE_END=victory godot --path . --resolution 
 
 ## Verification & Local Tooling
 
-All GDScript static checks, JSON/data schemas, 41 `.glb` assets, audio assets, GUT unit/physics tests, and Metal screenshots are validated by:
+All GDScript static checks, JSON/data schemas, 41 `.glb` assets, audio assets, GUT unit/physics tests (`103/103` tests across `16` scripts), and Metal screenshots are validated by:
 
 ```bash
 ./scripts/verify.sh --visual
@@ -83,6 +88,7 @@ Prerequisites on macOS Apple Silicon:
 - **Godot 4.7.2+** on `PATH`
 - **Blender 5.3.0+** on `PATH`
 - **Python 3.13+** with `uv` (`uv sync` inside `tools/`)
+- **ffmpeg** on `PATH` (for Tier 2b audio validation in `validate_audio.py`)
 - **FluidSynth** (optional, for regenerating `.ogg` orchestral stems)
 
 ---
