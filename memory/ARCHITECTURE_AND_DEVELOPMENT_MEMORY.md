@@ -1,6 +1,6 @@
 # Architecture & Development Memory — Modern 3D Filmation Foundation
 
-**Repository**: `https://github.com/AlistairIainJohnson/filmation-style-game` (`main`)
+**Repository**: `https://github.com/AlistairIainJohnson/knightlore-reimagined` (`main`)
 **Engine & Tooling**: Godot `4.7.2` Standard (`Forward+`, `Jolt Physics 3D`, `physics/common/physics_interpolation=true`), macOS Apple Silicon (`Metal 4.0`), Blender `5.3.0`, Python `3.13+` (`uv` in `tools/`), LDtk `v1.5.3`, GUT `v9.6.1`.
 
 ---
@@ -308,7 +308,7 @@ The original 1984–1986 Tim & Chris Stamper Filmation engine shared an identica
 To implement a new Filmation title in this framework, decouple the game-specific content from the core engine primitives:
 
 ```
-filmation-style-game/
+knightlore-reimagined/
 ├── core/                         # GENERIC ENGINE PRIMITIVES (Reusable across all titles)
 │   ├── camera/diorama_camera_rig.gd    # Isometric/dimetric orthographic rig, boundary clamping
 │   ├── lighting/diorama_lighting.gd    # VoxelGI loader, AgX tonemapping, shadow mode, ambient presets
