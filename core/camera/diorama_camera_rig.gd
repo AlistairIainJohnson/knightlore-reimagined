@@ -15,6 +15,8 @@ var camera: Camera3D
 var _room_dims: Vector3 = Vector3(12.0, 6.0, 12.0)
 var _mode: ProjectionMode = ProjectionMode.TRUE_ISOMETRIC
 var _margin: float = 0.10
+var _cached_right_xz: Vector3 = Vector3(0.70710678, 0.0, -0.70710678)
+var _cached_forward_xz: Vector3 = Vector3(-0.70710678, 0.0, -0.70710678)
 
 
 func _init() -> void:
@@ -88,6 +90,8 @@ func configure_for_room(
 	cam.near = 0.5
 	var max_dim: float = maxf(room_dims.x, maxf(room_dims.y, room_dims.z))
 	cam.far = minf(MAX_FAR_CLIP, clampf(DEFAULT_CAMERA_DISTANCE + max_dim * 2.5, 45.0, 65.0))
+	_cached_right_xz = Vector3(cam_basis.x.x, 0.0, cam_basis.x.z).normalized()
+	_cached_forward_xz = Vector3(-cam_basis.z.x, 0.0, -cam_basis.z.z).normalized()
 
 
 func set_projection_mode(mode: ProjectionMode) -> void:
@@ -99,20 +103,8 @@ func get_projection_mode() -> ProjectionMode:
 
 
 func get_camera_right_xz() -> Vector3:
-	var cam: Camera3D = _ensure_camera()
-	var basis: Basis = Basis.from_euler(
-		Vector3(deg_to_rad(cam.rotation_degrees.x), deg_to_rad(cam.rotation_degrees.y), 0.0),
-		EULER_ORDER_YXZ
-	)
-	var right: Vector3 = Vector3(basis.x.x, 0.0, basis.x.z)
-	return right.normalized()
+	return _cached_right_xz
 
 
 func get_camera_forward_xz() -> Vector3:
-	var cam: Camera3D = _ensure_camera()
-	var basis: Basis = Basis.from_euler(
-		Vector3(deg_to_rad(cam.rotation_degrees.x), deg_to_rad(cam.rotation_degrees.y), 0.0),
-		EULER_ORDER_YXZ
-	)
-	var forward: Vector3 = Vector3(-basis.z.x, 0.0, -basis.z.z)
-	return forward.normalized()
+	return _cached_forward_xz

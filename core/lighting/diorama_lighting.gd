@@ -4,9 +4,13 @@ extends Node3D
 ## Enforces AgX tonemapping, VoxelGI, SSAO, SSIL, AreaLight3D, SHADOW_ORTHOGONAL,
 ## and strictly disables SDFGI to prevent orthographic striping artifacts.
 
+const GI_CACHE_MAX_ENTRIES: int = 12
 static var _presets_cache: Dictionary = {}
 static var _gi_data_cache: Dictionary = {}
+static var _gi_data_lru: Array[String] = []
 static var force_transparent_background: bool = false
+static var volumetric_fog_enabled_override: bool = false
+static var area_light_shadows_enabled: bool = false
 
 var world_environment: WorldEnvironment
 var key_directional_light: DirectionalLight3D
@@ -32,6 +36,8 @@ static func load_prebaked_gi_data(gi_path: String) -> VoxelGIData:
 	if gi_path.is_empty():
 		return null
 	if _gi_data_cache.has(gi_path):
+		_gi_data_lru.erase(gi_path)
+		_gi_data_lru.append(gi_path)
 		return _gi_data_cache[gi_path] as VoxelGIData
 	if not ResourceLoader.exists(gi_path):
 		return null
@@ -39,12 +45,17 @@ static func load_prebaked_gi_data(gi_path: String) -> VoxelGIData:
 	if res is VoxelGIData:
 		var gi_res: VoxelGIData = res as VoxelGIData
 		_gi_data_cache[gi_path] = gi_res
+		_gi_data_lru.append(gi_path)
+		while _gi_data_lru.size() > GI_CACHE_MAX_ENTRIES:
+			var oldest: String = _gi_data_lru.pop_front()
+			_gi_data_cache.erase(oldest)
 		return gi_res
 	return null
 
 
 static func clear_gi_cache() -> void:
 	_gi_data_cache.clear()
+	_gi_data_lru.clear()
 
 
 static func _arr_to_color(rgb: Variant, fallback: Color = Color.WHITE) -> Color:
@@ -121,7 +132,7 @@ func apply_preset(preset: Dictionary, room_dims: Vector3) -> void:
 	env.ssil_intensity = float(ssil_cfg.get("intensity", 1.0))
 
 	var fog_cfg: Dictionary = preset.get("volumetric_fog", {}) as Dictionary
-	env.volumetric_fog_enabled = bool(fog_cfg.get("enabled", false))
+	env.volumetric_fog_enabled = volumetric_fog_enabled_override and bool(fog_cfg.get("enabled", false))
 	env.volumetric_fog_density = float(fog_cfg.get("density", 0.006))
 	env.volumetric_fog_albedo = _arr_to_color(fog_cfg.get("albedo"), Color(0.65, 0.72, 0.82))
 	env.volumetric_fog_emission = _arr_to_color(fog_cfg.get("emission"), Color(0.03, 0.04, 0.06))
@@ -177,7 +188,7 @@ func apply_preset(preset: Dictionary, room_dims: Vector3) -> void:
 		al.area_normalize_energy = true
 		al.light_color = _arr_to_color(al_cfg.get("color"), Color.WHITE)
 		al.light_energy = float(al_cfg.get("energy", 12.0))
-		al.shadow_enabled = bool(al_cfg.get("shadow_enabled", true))
+		al.shadow_enabled = area_light_shadows_enabled and bool(al_cfg.get("shadow_enabled", true))
 		al.shadow_normal_bias = float(al_cfg.get("shadow_normal_bias", 1.5))
 		add_child(al)
 		area_lights.append(al)

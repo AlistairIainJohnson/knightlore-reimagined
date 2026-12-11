@@ -14,6 +14,7 @@ var _music_volume: float = 0.85
 var _sfx_volume: float = 0.90
 var _invulnerable: bool = false
 var _jump_boost: bool = false
+var _high_quality_lighting: bool = false
 
 var _lives_btn: Button
 var _music_slider: HSlider
@@ -22,6 +23,7 @@ var _sfx_slider: HSlider
 var _sfx_val_label: Label
 var _invuln_btn: Button
 var _jump_btn: Button
+var _hq_lighting_btn: Button
 var _audio_mgr: ZxAudioManager
 
 
@@ -178,6 +180,20 @@ func _build_ui() -> void:
 	jmp_row.add_child(_jump_btn)
 	vbox.add_child(jmp_row)
 
+	# --- 6. High Quality Lighting (Volumetric Fog & Soft Area Shadows) ---
+	var hq_row := HBoxContainer.new()
+	var hq_lbl := Label.new()
+	hq_lbl.text = "Atmosphere FX:"
+	hq_lbl.custom_minimum_size = Vector2(160, 0)
+	hq_lbl.add_theme_color_override("font_color", Color(0.95, 0.88, 0.72))
+	hq_row.add_child(hq_lbl)
+
+	_hq_lighting_btn = Button.new()
+	_hq_lighting_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hq_lighting_btn.pressed.connect(_on_hq_lighting_toggled)
+	hq_row.add_child(_hq_lighting_btn)
+	vbox.add_child(hq_row)
+
 	var sep2 := HSeparator.new()
 	vbox.add_child(sep2)
 
@@ -198,6 +214,7 @@ func open(current_settings: Dictionary) -> void:
 	_sfx_volume = float(current_settings.get("sfx_volume", 0.90))
 	_invulnerable = bool(current_settings.get("invulnerable", false))
 	_jump_boost = bool(current_settings.get("jump_boost", false))
+	_high_quality_lighting = bool(current_settings.get("high_quality_lighting", false))
 
 	_music_slider.value = _music_volume
 	_sfx_slider.value = _sfx_volume
@@ -216,7 +233,8 @@ func get_settings() -> Dictionary:
 		"music_volume": _music_volume,
 		"sfx_volume": _sfx_volume,
 		"invulnerable": _invulnerable,
-		"jump_boost": _jump_boost
+		"jump_boost": _jump_boost,
+		"high_quality_lighting": _high_quality_lighting
 	}
 
 
@@ -233,6 +251,8 @@ func _update_display() -> void:
 
 	_invuln_btn.text = "ON" if _invulnerable else "OFF"
 	_jump_btn.text = "ON (High & Far)" if _jump_boost else "OFF (Normal)"
+	if _hq_lighting_btn != null:
+		_hq_lighting_btn.text = "High (Fog + Soft Shadows)" if _high_quality_lighting else "Fast (Recommended)"
 
 
 func _on_lives_cycle_pressed() -> void:
@@ -273,6 +293,13 @@ func _on_invuln_toggled() -> void:
 
 func _on_jump_toggled() -> void:
 	_jump_boost = not _jump_boost
+	_play_click()
+	_update_display()
+	_emit_change()
+
+
+func _on_hq_lighting_toggled() -> void:
+	_high_quality_lighting = not _high_quality_lighting
 	_play_click()
 	_update_display()
 	_emit_change()

@@ -11,6 +11,7 @@ const WORLD_COLLISION_MASK: int = 1 | 4
 @export var max_fade_height: float = 2.5
 @export var min_alpha: float = 0.20
 @export var max_alpha: float = 0.78
+var auto_physics_update: bool = true
 
 var shape_cast: ShapeCast3D
 var decal: Decal
@@ -34,7 +35,7 @@ func _ensure_nodes() -> void:
 		shape_cast.target_position = Vector3(0.0, -max_cast_distance, 0.0)
 		shape_cast.collision_mask = WORLD_COLLISION_MASK
 		shape_cast.exclude_parent = true
-		shape_cast.enabled = true
+		shape_cast.enabled = false
 		add_child(shape_cast)
 
 	if decal == null or not is_instance_valid(decal):
@@ -65,7 +66,8 @@ static func _create_radial_shadow_texture(tex_size: int = 64) -> ImageTexture:
 
 
 func _physics_process(_delta: float) -> void:
-	update_shadow()
+	if auto_physics_update:
+		update_shadow()
 
 
 func _process(_delta: float) -> void:

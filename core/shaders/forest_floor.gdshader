@@ -4,36 +4,9 @@ render_mode cull_back, depth_draw_opaque;
 uniform vec4 room_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float path_width : hint_range(0.5, 4.0) = 1.6;
 uniform float detail_scale : hint_range(0.5, 4.0) = 1.35;
+uniform sampler2D noise_tex : filter_linear, repeat_enable;
 
 varying vec3 v_world_pos;
-
-float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
-
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-float fbm(vec2 p) {
-	float v = 0.0;
-	float amp = 0.5;
-	for (int i = 0; i < 4; i++) {
-		v += amp * vnoise(p);
-		p = p * 2.07 + vec2(13.1, 7.7);
-		amp *= 0.5;
-	}
-	return v;
-}
 
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -41,9 +14,9 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = v_world_pos.xz * detail_scale;
-	float macro = fbm(uv * 0.55);
-	float micro = fbm(uv * 2.8 + vec2(4.2, -3.1));
-	float leaf_fleck = vnoise(uv * 6.5);
+	float macro = texture(noise_tex, uv * 0.035).r;
+	float micro = texture(noise_tex, uv * 0.16 + vec2(0.27, -0.19)).r;
+	float leaf_fleck = texture(noise_tex, uv * 0.24).g;
 
 	vec3 soil = vec3(0.20, 0.15, 0.10);
 	vec3 moss_deep = vec3(0.16, 0.29, 0.13);

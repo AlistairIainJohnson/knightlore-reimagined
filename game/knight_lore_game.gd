@@ -11,6 +11,7 @@ const OPPOSITE_DIR: Dictionary = {
 }
 const CAULDRON_CENTER := Vector3(4.0, 0.95, 4.0)
 const PLAYER_LETHAL_RADIUS: float = 0.16
+const PLAYER_LETHAL_RADIUS_SQ: float = PLAYER_LETHAL_RADIUS * PLAYER_LETHAL_RADIUS
 const HAZARD_CORE_SCALE: float = 0.72
 
 var kl_data: KnightLoreData
@@ -38,6 +39,7 @@ var _current_settings: Dictionary = {
 	"sfx_volume": 0.90,
 	"invulnerable": false,
 	"jump_boost": false,
+	"high_quality_lighting": false,
 	"skip_prologue": false
 }
 const SETTINGS_PATH := "user://settings.json"
@@ -65,6 +67,7 @@ var _gameplay_bg_layer: CanvasLayer
 var _gameplay_bg_rect: TextureRect
 var _world_viewport_container: SubViewportContainer
 var _world_viewport: SubViewport
+var _cauldron_bubble_mesh: SphereMesh = null
 
 
 func _ready() -> void:
@@ -178,6 +181,10 @@ func _ready() -> void:
 	_prologue_dialog = KnightLorePrologueDialog.new()
 	_prologue_dialog.closed.connect(_on_prologue_closed)
 	add_child(_prologue_dialog)
+
+	for modal: CanvasLayer in [pause_menu, _settings_dialog, _save_load_dialog, _map_dialog, _hint_dialog, _prologue_dialog]:
+		if modal != null:
+			modal.visibility_changed.connect(_sync_world_viewport_pause)
 
 	_load_settings_from_disk()
 
@@ -441,7 +448,36 @@ func _load_room(room_id: int, spawn_dir: String) -> void:
 	KlSparkleVfx.spawn_burst(room_node, spawn_pos + Vector3(0.0, 0.55, 0.0), &"appear")
 
 	_refresh_hud()
+	_preload_neighbor_gi(room_id)
 	_transition_lock = false
+
+
+func _preload_neighbor_gi(room_id: int) -> void:
+	if kl_data == null or DisplayServer.get_name() == "headless":
+		return
+	var exits_meta: Dictionary = kl_data.get_room_exits(room_id)
+	for dir_key: Variant in exits_meta.keys():
+		var ex: Dictionary = exits_meta[dir_key] as Dictionary
+		var target_rid: int = int(ex.get("target_room_id", -1))
+		if target_rid < 0:
+			continue
+		var gi_path: String = DioramaLighting.get_knight_lore_gi_path(target_rid)
+		if not gi_path.is_empty() and ResourceLoader.exists(gi_path):
+			ResourceLoader.load_threaded_request(gi_path, "VoxelGIData")
+
+
+func _sync_world_viewport_pause() -> void:
+	if _world_viewport == null or not is_instance_valid(_world_viewport):
+		return
+	var any_modal: bool = (
+		(pause_menu != null and pause_menu.visible)
+		or (_settings_dialog != null and _settings_dialog.visible)
+		or (_save_load_dialog != null and _save_load_dialog.visible)
+		or (_map_dialog != null and _map_dialog.visible)
+		or (_hint_dialog != null and _hint_dialog.visible)
+		or (_prologue_dialog != null and _prologue_dialog.visible)
+	)
+	_world_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if any_modal else SubViewport.UPDATE_WHEN_VISIBLE
 
 
 func _resolve_spawn_pos(doorways: Node3D, spawn_dir: String, room_dims: Vector3) -> Vector3:
@@ -678,7 +714,8 @@ func _physics_process(delta: float) -> void:
 		_update_cauldron_room_spawner(delta)
 
 	_check_hazards()
-	_refresh_hud()
+	if hud != null:
+		hud.update_cycle_progress(session.is_night, session.half_day_progress)
 
 
 func _handle_interact() -> void:
@@ -875,20 +912,21 @@ func _spawn_cauldron_hint_bubble() -> void:
 	bubble.position = CAULDRON_CENTER + Vector3(0.0, 0.25, 0.0)
 
 	var orb_mesh := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.34
-	sph.height = 0.68
-	var b_mat := StandardMaterial3D.new()
-	b_mat.albedo_color = Color(0.70, 0.95, 1.0, 0.12)
-	b_mat.emission_enabled = true
-	b_mat.emission = Color(0.40, 0.85, 1.0)
-	b_mat.emission_energy_multiplier = 0.35
-	b_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	b_mat.cull_mode = BaseMaterial3D.CULL_BACK
-	b_mat.roughness = 0.1
-	b_mat.metallic = 0.1
-	sph.material = b_mat
-	orb_mesh.mesh = sph
+	if _cauldron_bubble_mesh == null:
+		_cauldron_bubble_mesh = SphereMesh.new()
+		_cauldron_bubble_mesh.radius = 0.34
+		_cauldron_bubble_mesh.height = 0.68
+		var b_mat := StandardMaterial3D.new()
+		b_mat.albedo_color = Color(0.70, 0.95, 1.0, 0.12)
+		b_mat.emission_enabled = true
+		b_mat.emission = Color(0.40, 0.85, 1.0)
+		b_mat.emission_energy_multiplier = 0.35
+		b_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		b_mat.cull_mode = BaseMaterial3D.CULL_BACK
+		b_mat.roughness = 0.1
+		b_mat.metallic = 0.1
+		_cauldron_bubble_mesh.material = b_mat
+	orb_mesh.mesh = _cauldron_bubble_mesh
 	bubble.add_child(orb_mesh)
 
 	var glb_path: String = KnightLoreSession.get_charm_glb_path(next_charm)
@@ -941,7 +979,9 @@ static func is_player_in_hazard_core(player_pos: Vector3, haz_center: Vector3, h
 	var h_half_z: float = maxf(haz_box_size.z * 0.5 * HAZARD_CORE_SCALE, 0.10)
 	var closest_x: float = clampf(player_pos.x, haz_center.x - h_half_x, haz_center.x + h_half_x)
 	var closest_z: float = clampf(player_pos.z, haz_center.z - h_half_z, haz_center.z + h_half_z)
-	return Vector2(player_pos.x - closest_x, player_pos.z - closest_z).length() < PLAYER_LETHAL_RADIUS
+	var dx: float = player_pos.x - closest_x
+	var dz: float = player_pos.z - closest_z
+	return (dx * dx + dz * dz) < PLAYER_LETHAL_RADIUS_SQ
 
 
 func _check_hazards() -> void:
@@ -954,7 +994,12 @@ func _check_hazards() -> void:
 		if not (haz is PhysicsBody3D) or not is_instance_valid(haz) or not haz.is_inside_tree():
 			continue
 		var hb: PhysicsBody3D = haz as PhysicsBody3D
-		var col_shape: CollisionShape3D = hb.get_node_or_null("CollisionShape3D") as CollisionShape3D
+		var col_shape: CollisionShape3D = null
+		if hb.has_meta("_cached_col_shape"):
+			col_shape = hb.get_meta("_cached_col_shape") as CollisionShape3D
+		else:
+			col_shape = hb.get_node_or_null("CollisionShape3D") as CollisionShape3D
+			hb.set_meta("_cached_col_shape", col_shape)
 		if col_shape == null or not (col_shape.shape is BoxShape3D):
 			continue
 		var bsz: Vector3 = (col_shape.shape as BoxShape3D).size
@@ -1186,6 +1231,19 @@ func _apply_settings_to_session_and_player() -> void:
 		_refresh_hud()
 
 	_sync_player_jump_params()
+
+	var hq_lighting: bool = bool(_current_settings.get("high_quality_lighting", false))
+	var lighting_changed: bool = (
+		DioramaLighting.volumetric_fog_enabled_override != hq_lighting
+		or DioramaLighting.area_light_shadows_enabled != hq_lighting
+	)
+	DioramaLighting.volumetric_fog_enabled_override = hq_lighting
+	DioramaLighting.area_light_shadows_enabled = hq_lighting
+	if lighting_changed:
+		var lighting: DioramaLighting = current_build.get("lighting") as DioramaLighting
+		if lighting != null and is_instance_valid(lighting):
+			var preset_name: String = "castle_moonlight_night" if (session != null and session.is_night) else "castle_stone_skylight"
+			lighting.apply_preset(DioramaLighting.load_preset_by_name(preset_name), current_build.get("room_dims", Vector3(8, 6, 8)))
 
 	if audio_manager != null:
 		audio_manager.set_music_volume(float(_current_settings.get("music_volume", 0.85)))

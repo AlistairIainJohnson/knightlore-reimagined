@@ -71,6 +71,8 @@ var _inward: bool = false
 var _rising_phase: bool = true
 var _emitted_converged: bool = false
 var _motes: Array[Dictionary] = []
+var _shared_mats: Array[StandardMaterial3D] = []
+static var _shared_box_mesh: BoxMesh = null
 
 
 static func spawn_burst(
@@ -129,22 +131,32 @@ func _setup_victory_motes() -> void:
 
 
 func _create_motes(count: int, col_a: Color, col_b: Color) -> void:
+	if _shared_box_mesh == null:
+		_shared_box_mesh = BoxMesh.new()
+		_shared_box_mesh.size = Vector3(0.11, 0.11, 0.11)
+
+	var mat_a := StandardMaterial3D.new()
+	mat_a.albedo_color = col_a
+	mat_a.emission_enabled = true
+	mat_a.emission = col_a
+	mat_a.emission_energy_multiplier = 2.6
+	mat_a.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	var mat_b := StandardMaterial3D.new()
+	mat_b.albedo_color = col_b
+	mat_b.emission_enabled = true
+	mat_b.emission = col_b
+	mat_b.emission_energy_multiplier = 2.6
+	mat_b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_shared_mats = [mat_a, mat_b]
+
 	for i: int in range(count):
 		var mi := MeshInstance3D.new()
 		mi.layers = 1
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var box := BoxMesh.new()
-		box.size = Vector3(0.11, 0.11, 0.11)
-		var mat := StandardMaterial3D.new()
-		var c: Color = col_a if (i % 2 == 0) else col_b
-		mat.albedo_color = c
-		mat.emission_enabled = true
-		mat.emission = c
-		mat.emission_energy_multiplier = 2.6
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		box.material = mat
-		mi.mesh = box
+		mi.mesh = _shared_box_mesh
+		mi.material_override = mat_a if (i % 2 == 0) else mat_b
 		add_child(mi)
 
 		var angle: float = TAU * float(i) / float(maxi(count, 1))
@@ -152,7 +164,6 @@ func _create_motes(count: int, col_a: Color, col_b: Color) -> void:
 		var dir := Vector3(cos(angle), elev, sin(angle)).normalized()
 		_motes.append({
 			"mesh": mi,
-			"mat": mat,
 			"dir": dir,
 			"angle": angle,
 			"spin": 3.5 + float(i % 3) * 1.4
@@ -172,9 +183,11 @@ func _process_burst(_delta: float) -> void:
 		global_position = follow_target.global_position + Vector3(0.0, 0.65, 0.0)
 
 	var t: float = clampf(_elapsed / maxf(_duration, 0.01), 0.0, 1.0)
+	var fade_alpha: float = clampf(1.0 - t * 0.85, 0.0, 1.0)
+	for smat: StandardMaterial3D in _shared_mats:
+		smat.albedo_color.a = fade_alpha
 	for entry: Dictionary in _motes:
 		var mi: MeshInstance3D = entry["mesh"] as MeshInstance3D
-		var mat: StandardMaterial3D = entry["mat"] as StandardMaterial3D
 		var dir: Vector3 = entry["dir"] as Vector3
 		var base_angle: float = float(entry["angle"])
 		var spin: float = float(entry["spin"])
@@ -187,7 +200,6 @@ func _process_burst(_delta: float) -> void:
 		mi.rotation.x = _elapsed * 4.0
 		var s: float = sin(t * PI) * 1.15
 		mi.scale = Vector3(maxf(s, 0.05), maxf(s, 0.05), maxf(s, 0.05))
-		mat.albedo_color.a = clampf(1.0 - t * 0.85, 0.0, 1.0)
 
 	if _elapsed >= _duration:
 		queue_free()

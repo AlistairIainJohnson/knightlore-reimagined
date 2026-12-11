@@ -90,7 +90,7 @@ func configure(p_type_name: String, type_cfg: Dictionary, size: Vector3, start_p
 		down_cast.target_position = Vector3(0.0, -0.09, 0.0)
 		down_cast.collision_mask = 1 | 4
 		down_cast.exclude_parent = true
-		down_cast.enabled = true
+		down_cast.enabled = false
 		add_child(down_cast)
 
 

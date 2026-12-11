@@ -17,6 +17,7 @@ var _scene_cache: Dictionary = {}
 var _cutaway_shader: Shader
 var _forest_floor_shader: Shader
 var _dungeon_floor_shader: Shader
+static var _floor_noise_tex: ImageTexture = null
 
 
 static func load_json_dict(path: String) -> Dictionary:
@@ -1226,21 +1227,16 @@ func _build_kl_floor(
 	floor_group.name = "FloorTiles"
 	arch_root.add_child(floor_group)
 
-	for x: int in range(width):
-		for z: int in range(depth):
-			var tile_node := Node3D.new()
-			tile_node.name = "Tile_%02d_%02d" % [x, z]
-			tile_node.position = Vector3(float(x) + 0.5, -thickness * 0.5, float(z) + 0.5)
-			var mesh_inst := MeshInstance3D.new()
-			mesh_inst.name = "Mesh"
-			mesh_inst.layers = 1
-			mesh_inst.gi_mode = GeometryInstance3D.GI_MODE_STATIC
-			var box_mesh := BoxMesh.new()
-			box_mesh.size = Vector3(1.0, thickness, 1.0)
-			box_mesh.material = mat_floor
-			mesh_inst.mesh = box_mesh
-			tile_node.add_child(mesh_inst)
-			floor_group.add_child(tile_node)
+	var floor_mesh_node := MeshInstance3D.new()
+	floor_mesh_node.name = "FloorMesh"
+	floor_mesh_node.layers = 1
+	floor_mesh_node.gi_mode = GeometryInstance3D.GI_MODE_STATIC
+	floor_mesh_node.position = Vector3(float(width) * 0.5, -thickness * 0.5, float(depth) * 0.5)
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = Vector3(float(width), thickness, float(depth))
+	box_mesh.material = mat_floor
+	floor_mesh_node.mesh = box_mesh
+	floor_group.add_child(floor_mesh_node)
 
 	var floor_body := StaticBody3D.new()
 	floor_body.name = "FloorCollision"
@@ -1255,6 +1251,32 @@ func _build_kl_floor(
 	arch_root.add_child(floor_body)
 
 
+static func _get_floor_noise_texture() -> ImageTexture:
+	if _floor_noise_tex != null:
+		return _floor_noise_tex
+	var n_macro := FastNoiseLite.new()
+	n_macro.noise_type = FastNoiseLite.TYPE_VALUE
+	n_macro.seed = 1337
+	n_macro.frequency = 0.045
+	n_macro.fractal_type = FastNoiseLite.FRACTAL_FBM
+	n_macro.fractal_octaves = 4
+	var img_r: Image = n_macro.get_seamless_image(256, 256, false, false, 0.15)
+	var n_micro := FastNoiseLite.new()
+	n_micro.noise_type = FastNoiseLite.TYPE_VALUE
+	n_micro.seed = 7331
+	n_micro.frequency = 0.14
+	n_micro.fractal_type = FastNoiseLite.FRACTAL_NONE
+	var img_g: Image = n_micro.get_seamless_image(256, 256, false, false, 0.15)
+	var combined := Image.create_empty(256, 256, false, Image.FORMAT_RG8)
+	for y: int in range(256):
+		for x: int in range(256):
+			var r_val: float = img_r.get_pixel(x, y).r
+			var g_val: float = img_g.get_pixel(x, y).r
+			combined.set_pixel(x, y, Color(r_val, g_val, 0.0, 1.0))
+	_floor_noise_tex = ImageTexture.create_from_image(combined)
+	return _floor_noise_tex
+
+
 func _get_dungeon_floor_material(tint: Color) -> ShaderMaterial:
 	var key: String = "%.2f_%.2f_%.2f" % [tint.r, tint.g, tint.b]
 	if _dungeon_floor_materials.has(key):
@@ -1264,6 +1286,7 @@ func _get_dungeon_floor_material(tint: Color) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = _dungeon_floor_shader
 	mat.set_shader_parameter("room_tint", tint)
+	mat.set_shader_parameter("noise_tex", _get_floor_noise_texture())
 	_dungeon_floor_materials[key] = mat
 	return mat
 
@@ -1277,6 +1300,7 @@ func _get_forest_floor_material(tint: Color) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = _forest_floor_shader
 	mat.set_shader_parameter("room_tint", tint)
+	mat.set_shader_parameter("noise_tex", _get_floor_noise_texture())
 	_forest_floor_materials[key] = mat
 	return mat
 

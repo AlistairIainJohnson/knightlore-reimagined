@@ -62,6 +62,10 @@ var _last_diag_yaw: float = 0.0
 var _was_on_floor: bool = true
 var _land_timer: float = 0.0
 var _step_distance_accumulator: float = 0.0
+var _last_cutaway_origin: Vector3 = Vector3.INF
+var _last_cutaway_cam_dir: Vector3 = Vector3.ZERO
+var _last_cutaway_count: int = -1
+var _last_cutaway_first_id: int = 0
 
 
 func _init() -> void:
@@ -162,6 +166,7 @@ func _build_default_nodes() -> void:
 	if drop_shadow == null or not is_instance_valid(drop_shadow):
 		drop_shadow = DropShadowController.new()
 		drop_shadow.name = "DropShadowController"
+		drop_shadow.auto_physics_update = false
 		add_child(drop_shadow)
 
 
@@ -535,6 +540,16 @@ func update_occluder_cutaways(world_origin: Vector3 = Vector3.INF) -> void:
 			cam_dir = _camera_rig.camera.global_transform.basis.z.normalized()
 		cam_right = _camera_rig.get_camera_right_xz()
 
+	var occluders: Array[Node] = get_tree().get_nodes_in_group("foreground_occluders")
+	var occ_count: int = occluders.size()
+	var first_id: int = occluders[0].get_instance_id() if occ_count > 0 else 0
+	if world_origin != Vector3.INF and occ_count == _last_cutaway_count and first_id == _last_cutaway_first_id and base_origin.distance_squared_to(_last_cutaway_origin) < 0.0001 and cam_dir.is_equal_approx(_last_cutaway_cam_dir):
+		return
+	_last_cutaway_origin = base_origin
+	_last_cutaway_cam_dir = cam_dir
+	_last_cutaway_count = occ_count
+	_last_cutaway_first_id = first_id
+
 	var sample_origins: Array[Vector3] = [
 		base_origin + Vector3(0.0, 0.30, 0.0),
 		base_origin + Vector3(0.0, 0.75, 0.0),
@@ -543,21 +558,27 @@ func update_occluder_cutaways(world_origin: Vector3 = Vector3.INF) -> void:
 		base_origin + Vector3(0.0, 0.75, 0.0) - cam_right * 0.20
 	]
 
-	for occ: Node in get_tree().get_nodes_in_group("foreground_occluders"):
+	for occ: Node in occluders:
 		if not (occ is Node3D) or not bool(occ.get_meta("cutaway", true)):
 			continue
 		var world_aabb: AABB = AABB()
 		var has_aabb: bool = false
-		var mesh_inst: MeshInstance3D = occ.get_node_or_null("Mesh") as MeshInstance3D
-		if mesh_inst != null and mesh_inst.mesh != null:
-			world_aabb = (mesh_inst.global_transform * mesh_inst.get_aabb()).grow(-0.01)
+		if occ.has_meta("_cached_world_aabb"):
+			world_aabb = occ.get_meta("_cached_world_aabb") as AABB
 			has_aabb = true
 		else:
-			var col_node: CollisionShape3D = occ.get_node_or_null("CollisionShape3D") as CollisionShape3D
-			if col_node != null and col_node.shape is BoxShape3D:
-				var b_sz: Vector3 = (col_node.shape as BoxShape3D).size
-				world_aabb = (col_node.global_transform * AABB(-b_sz * 0.5, b_sz)).grow(-0.01)
+			var mesh_inst: MeshInstance3D = occ.get_node_or_null("Mesh") as MeshInstance3D
+			if mesh_inst != null and mesh_inst.mesh != null:
+				world_aabb = (mesh_inst.global_transform * mesh_inst.get_aabb()).grow(-0.01)
 				has_aabb = true
+			else:
+				var col_node: CollisionShape3D = occ.get_node_or_null("CollisionShape3D") as CollisionShape3D
+				if col_node != null and col_node.shape is BoxShape3D:
+					var b_sz: Vector3 = (col_node.shape as BoxShape3D).size
+					world_aabb = (col_node.global_transform * AABB(-b_sz * 0.5, b_sz)).grow(-0.01)
+					has_aabb = true
+			if has_aabb:
+				occ.set_meta("_cached_world_aabb", world_aabb)
 		if not has_aabb:
 			continue
 		var occluded: bool = false
@@ -565,9 +586,11 @@ func update_occluder_cutaways(world_origin: Vector3 = Vector3.INF) -> void:
 			if world_aabb.intersects_segment(orig, orig + cam_dir * 40.0) != null:
 				occluded = true
 				break
-		var active_val: float = 1.0 if occluded else 0.0
-		_set_cutaway_active_recursive(occ, active_val)
-		occ.set_meta("cutaway_active", occluded)
+		var prev_occluded: bool = bool(occ.get_meta("cutaway_active", false))
+		if occluded != prev_occluded or not occ.has_meta("cutaway_active"):
+			var active_val: float = 1.0 if occluded else 0.0
+			_set_cutaway_active_recursive(occ, active_val)
+			occ.set_meta("cutaway_active", occluded)
 
 
 const CUTAWAY_SHADER_PATH: String = "res://core/shaders/foreground_cutaway.gdshader"

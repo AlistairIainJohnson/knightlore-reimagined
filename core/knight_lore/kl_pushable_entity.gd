@@ -77,7 +77,7 @@ func configure(p_type_name: String, type_cfg: Dictionary, size: Vector3, start_p
 	rider_cast.target_position = Vector3(0.0, 0.14, 0.0)
 	rider_cast.collision_mask = 4
 	rider_cast.exclude_parent = true
-	rider_cast.enabled = true
+	rider_cast.enabled = false
 	add_child(rider_cast)
 
 

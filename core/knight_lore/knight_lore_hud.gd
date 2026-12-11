@@ -653,6 +653,11 @@ func show_toast(msg: String, duration: float = 2.2) -> void:
 	_toast_timer = duration
 
 
+func update_cycle_progress(is_night: bool, progress: float) -> void:
+	if _day_night_dial != null:
+		_day_night_dial.set_cycle(is_night, progress)
+
+
 func update_status(
 	room_id: int,
 	is_forest: bool,
@@ -664,21 +669,30 @@ func update_status(
 	lives: int,
 	is_rotational: bool
 ) -> void:
-	_room_label.text = "ROOM #%d | %s" % [room_id, "Woodland" if is_forest else "Dungeon"]
-	_day_label.text = "DAY %d/%d" % [day_count, KnightLoreSession.MAX_DAYS]
+	var room_txt: String = "ROOM #%d | %s" % [room_id, "Woodland" if is_forest else "Dungeon"]
+	if _room_label.text != room_txt:
+		_room_label.text = room_txt
+	var day_txt: String = "DAY %d/%d" % [day_count, KnightLoreSession.MAX_DAYS]
+	if _day_label.text != day_txt:
+		_day_label.text = day_txt
 	var celestial: String = "MOON" if is_night else "SUN"
 	var form: String = "WULF" if is_wulf else "HUMAN"
-	_phase_label.text = "%s (%s)" % [celestial, form]
-	var phase_col: Color = Color(0.62, 0.78, 1.0) if is_night else Color(1.0, 0.84, 0.30)
-	_phase_label.add_theme_color_override("font_color", phase_col)
+	var phase_txt: String = "%s (%s)" % [celestial, form]
+	if _phase_label.text != phase_txt:
+		_phase_label.text = phase_txt
+		var phase_col: Color = Color(0.62, 0.78, 1.0) if is_night else Color(1.0, 0.84, 0.30)
+		_phase_label.add_theme_color_override("font_color", phase_col)
 	if _day_night_dial != null:
 		_day_night_dial.set_cycle(is_night, progress)
-	_charms_label.text = "CHARMS %d/%d" % [charms, KnightLoreSession.TOTAL_CHARMS_REQUIRED]
-	if lives >= KnightLoreSession.INFINITE_LIVES:
-		_lives_label.text = "LIVES INF"
-	else:
-		_lives_label.text = "LIVES %d" % maxi(lives, 0)
-	_control_label.text = "[Tab] %s  |  [P] Pause" % ("Rotational" if is_rotational else "Directional")
+	var charms_txt: String = "CHARMS %d/%d" % [charms, KnightLoreSession.TOTAL_CHARMS_REQUIRED]
+	if _charms_label.text != charms_txt:
+		_charms_label.text = charms_txt
+	var lives_txt: String = "LIVES INF" if lives >= KnightLoreSession.INFINITE_LIVES else ("LIVES %d" % maxi(lives, 0))
+	if _lives_label.text != lives_txt:
+		_lives_label.text = lives_txt
+	var ctrl_txt: String = "[Tab] %s  |  [P] Pause" % ("Rotational" if is_rotational else "Directional")
+	if _control_label.text != ctrl_txt:
+		_control_label.text = ctrl_txt
 
 
 func update_inventory(slots: Array) -> void:

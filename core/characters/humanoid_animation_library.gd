@@ -6,6 +6,7 @@ extends RefCounted
 
 const LIBRARY_PATH: String = "res://assets/animations/humanoid_core.res"
 const LIBRARY_FORMAT_VERSION: int = 4
+static var _bound_lib_cache: Dictionary = {}
 const ANIMATED_BONES: Array[String] = [
 	"Spine",
 	"Chest",
@@ -70,6 +71,11 @@ static func attach_to_character(model_root: Node) -> AnimationPlayer:
 	if skel == null:
 		return player
 
+	var cache_key: String = model_root.scene_file_path
+	if not cache_key.is_empty() and _bound_lib_cache.has(cache_key):
+		player.add_animation_library(&"", _bound_lib_cache[cache_key] as AnimationLibrary)
+		return player
+
 	var base_lib: AnimationLibrary = ensure_saved_resource()
 	var rel_path: String = str(model_root.get_path_to(skel))
 	var bound_lib := AnimationLibrary.new()
@@ -109,6 +115,8 @@ static func attach_to_character(model_root: Node) -> AnimationPlayer:
 						dup.track_set_key_value(t_idx, k_idx, rest_origin + delta_pos)
 		bound_lib.add_animation(anim_name, dup)
 
+	if not cache_key.is_empty():
+		_bound_lib_cache[cache_key] = bound_lib
 	player.add_animation_library(&"", bound_lib)
 	return player
 

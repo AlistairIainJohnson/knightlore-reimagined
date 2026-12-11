@@ -3,6 +3,7 @@ render_mode cull_back, depth_draw_opaque;
 
 uniform vec4 room_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float slab_scale : hint_range(0.5, 2.5) = 1.0;
+uniform sampler2D noise_tex : filter_linear, repeat_enable;
 
 varying vec3 v_world_pos;
 
@@ -12,28 +13,6 @@ float hash21(vec2 p) {
 	return fract(p.x * p.y);
 }
 
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-float fbm(vec2 p) {
-	float v = 0.0;
-	float amp = 0.5;
-	for (int i = 0; i < 4; i++) {
-		v += amp * vnoise(p);
-		p = p * 2.03 + vec2(17.3, 9.1);
-		amp *= 0.5;
-	}
-	return v;
-}
-
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -41,8 +20,12 @@ void vertex() {
 void fragment() {
 	vec2 p = v_world_pos.xz * slab_scale;
 
-	// Subtle organic edge wobble so stone joints feel hand-hewn
-	vec2 wobble = vec2(fbm(p * 3.1) - 0.5, fbm(p * 3.1 + vec2(8.4, 2.9)) - 0.5) * 0.032;
+	// Subtle organic edge wobble so stone joints feel hand-hewn (sampled from tileable noise texture)
+	vec2 wobble_uv = p * 0.18;
+	vec2 wobble = vec2(
+		texture(noise_tex, wobble_uv).r - 0.5,
+		texture(noise_tex, wobble_uv + vec2(0.37, 0.19)).r - 0.5
+	) * 0.032;
 	vec2 wp = p + wobble;
 
 	float row_h = 0.62;
@@ -70,8 +53,8 @@ void fragment() {
 	float bevel_dark = 1.0 - smoothstep(0.035, 0.115, edge_dist);
 
 	// Multi-scale stone grain & slight pitting
-	float grain = fbm(v_world_pos.xz * 2.9 + cell_id * 3.7);
-	float micro = vnoise(v_world_pos.xz * 12.0 + vec2(cell_rand * 10.0));
+	float grain = texture(noise_tex, v_world_pos.xz * 0.17 + cell_id * 0.23).r;
+	float micro = texture(noise_tex, v_world_pos.xz * 0.42 + vec2(cell_rand * 0.61)).g;
 
 	// Neutral-warm and cool-slate medieval limestone palette (zero checkerboard)
 	vec3 stone_warm = vec3(0.35, 0.33, 0.30);
@@ -83,7 +66,7 @@ void fragment() {
 	// Subtle damp moss/grime near joints & weathered dark mortar
 	vec3 mortar_col = vec3(0.11, 0.11, 0.10) * mix(0.85, 1.15, micro);
 	vec3 grime_col = vec3(0.16, 0.18, 0.15);
-	float damp_patch = smoothstep(0.58, 0.85, fbm(v_world_pos.xz * 0.7 + vec2(5.2, 1.9)));
+	float damp_patch = smoothstep(0.54, 0.78, texture(noise_tex, v_world_pos.xz * 0.045 + vec2(0.31, 0.11)).r);
 
 	vec3 col = mix(stone_base, stone_base * 0.72, bevel_dark * 0.42);
 	col = mix(col, grime_col, damp_patch * bevel_dark * 0.38);
