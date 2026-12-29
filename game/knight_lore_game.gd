@@ -710,6 +710,7 @@ func _toggle_pause() -> void:
 		return
 	var is_dim: bool = (_camera_mode == DioramaCameraRig.ProjectionMode.DIMETRIC_2_1)
 	var is_mut: bool = audio_manager.muted if audio_manager != null else false
+	pause_menu.set_can_save(not _is_finished())
 	pause_menu.toggle(_use_rotational, is_dim, is_mut)
 	if audio_manager != null:
 		audio_manager.play_sfx("sfx_pause_toggle")
@@ -731,6 +732,11 @@ func _on_open_controls() -> void:
 
 func _has_controller() -> bool:
 	return _gamepad.using_gamepad or not Input.get_connected_joypads().is_empty()
+
+
+## The run has ended, including while the victory sequence is still playing.
+func _is_finished() -> bool:
+	return session != null and (session.game_over or session.quest_completed)
 
 
 func _is_run_over() -> bool:
@@ -1361,7 +1367,7 @@ func _on_open_settings() -> void:
 
 
 func _on_open_save_dialog() -> void:
-	if _save_load_dialog != null:
+	if _save_load_dialog != null and not _is_finished():
 		_save_load_dialog.open(true)
 
 
@@ -1659,6 +1665,8 @@ func load_game_from_slot(_slot_idx: int, path: String) -> Error:
 
 	var sess_data: Dictionary = data.get("session", {}) as Dictionary
 	session.hydrate_state(sess_data)
+	if hud != null:
+		hud.hide_end_screen()
 
 	_is_transforming = false
 	_is_dying = false
@@ -1666,6 +1674,8 @@ func load_game_from_slot(_slot_idx: int, path: String) -> Error:
 	_victory_timeout = 0.0
 	_invuln_timer = 1.0
 
+	if score_sequencer != null:
+		score_sequencer.stop_cue(0.0)  # so the room starts its own music
 	_load_room(session.current_room_id, "")
 
 	var cam_rig: DioramaCameraRig = current_build.get("camera_rig") as DioramaCameraRig
@@ -1682,5 +1692,7 @@ func load_game_from_slot(_slot_idx: int, path: String) -> Error:
 		player.set_night_form(session.is_wulf)
 		_sync_player_jump_params()
 
+	if _is_finished() and hud != null:  # a save made after the end, by an earlier version
+		hud.show_end_screen(session.quest_completed, session)
 	_refresh_hud()
 	return OK
