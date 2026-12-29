@@ -474,3 +474,17 @@ When initiating a new Filmation reimagining (e.g. *Alien 8*):
 - **Audio playback type**: `project.godot` sets `audio/general/default_playback_type.web=0` (Stream). Godot's web default (1 = Sample) produced silent output with this project's multi-bus/effect layout. Do not revert.
 - **Autoplay gate**: `web/shell.html` (set via `html/custom_html_shell` in `export_presets.cfg`) shows a "CLICK TO START" screen and only calls `engine.startGame()` inside the user gesture, so the AudioContext boots allowed. `html/head_include` also tracks AudioContexts in `window.__godotAudioContexts` and resumes them on first input; `KnightLoreGame.unlock_web_audio()` does the same via `JavaScriptBridge`.
 - **No instance uniforms**: WebGL 2 caps `instance uniform` items at 1024. `foreground_cutaway.gdshader` uses a regular `cutaway_active` uniform; `PlayerController._set_cutaway_active_recursive()` lazily gives each occluder body a private material copy (meta `cutaway_private`). Never reintroduce `instance uniform` for per-mesh state.
+
+---
+
+## 12. Global Leaderboard (Cloudflare Worker + KV & Local Hall of Fame)
+
+- **Backend (`backend/cloudflare_worker/`)**:
+  - Deployed as `knightlore-leaderboard` on `reimagined-games.workers.dev` (`https://knightlore-leaderboard.reimagined-games.workers.dev/leaderboard`) backed by isolated KV namespace `KNIGHTLORE_LEADERBOARD_KV` (`id = 2b18a6a824d441ac882fbd8309caafe1`).
+  - `GET /leaderboard?limit=10`: returns public top entries (`ip` stripped); `?includeIp=1` and `DELETE /leaderboard` require `Authorization: Bearer ${ADMIN_TOKEN}`.
+  - `POST /leaderboard`: rate-limits per `CF-Connecting-IP` (5 posts / 60s), validates `score` (`1..100000`), `pct` (`0..100`), `charms` (`0..14`), `days` (`1..40`), `mode` (`"DIR"` / `"ROT"`), `victory`, and sanitized `name` (max 12 chars, default `"SABREMAN"`), storing top 50 sorted by `score` desc, `pct` desc, `days` asc.
+- **Godot Client & UI (`core/net/kl_leaderboard_client.gd`, `game/ui/knight_lore_leaderboard_dialog.gd`, `core/knight_lore/knight_lore_hud.gd`, `game/ui/knight_lore_main_menu.gd`)**:
+  - `KlLeaderboardClient` handles async `GET`/`POST` with `KNIGHTLORE_LEADERBOARD_URL` override and automatic fallback to local `user://hall_of_fame.json` (`KnightLoreSession.hall_of_fame`).
+  - `KnightLoreSession.compute_score()` scores visited rooms (`×100`), charms (`×2000`), and victory/day/life bonuses (clamped `0..100000`).
+  - **Assist-Mode Guard**: `KnightLoreSession.is_eligible_for_global_leaderboard()` and `KnightLoreGame._on_end_score_submitted()` skip global submission (recording locally only) whenever `used_assist_mode`, `infinite_lives`, `invulnerable`, or `jump_boost` is active.
+  - Verified by `tests/test_leaderboard.gd` (**112/112 GUT tests** across 17 scripts, `4,286` assertions).

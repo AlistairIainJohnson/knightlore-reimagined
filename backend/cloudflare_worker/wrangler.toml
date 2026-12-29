@@ -1,0 +1,10 @@
+name = "knightlore-leaderboard"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Create a KV namespace with:
+#   npx wrangler kv namespace create KNIGHTLORE_LEADERBOARD_KV --config backend/cloudflare_worker/wrangler.toml
+# Then paste its id below before running `npx wrangler deploy`:
+[[kv_namespaces]]
+binding = "LEADERBOARD_KV"
+id = "2b18a6a824d441ac882fbd8309caafe1"

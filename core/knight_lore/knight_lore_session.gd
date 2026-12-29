@@ -65,6 +65,7 @@ var visited_rooms: Dictionary = {}
 var lives: int = STARTING_LIVES
 var infinite_lives: bool = false
 var invulnerable: bool = false
+var used_assist_mode: bool = false
 var day_count: int = 1
 var is_night: bool = false
 var is_wulf: bool = false
@@ -76,9 +77,24 @@ var inventory: Array[int] = [-1, -1, -1]
 var charms_collected: int = 0
 var quest_completed: bool = false
 var game_over: bool = false
+var hall_of_fame: Array[Dictionary] = []
 
 var _next_item_id: int = 100
 var _ratings_cfg: Array = []
+
+
+func _init() -> void:
+	_init_hall_of_fame()
+
+
+func _init_hall_of_fame() -> void:
+	hall_of_fame = [
+		{"name": "MELKHIOR", "score": 52400, "mode": "DIR", "pct": 100.0, "charms": 14, "days": 14, "victory": true},
+		{"name": "SABREMAN", "score": 38200, "mode": "ROT", "pct": 88.0, "charms": 11, "days": 22, "victory": false},
+		{"name": "TIM_STAMPER", "score": 29600, "mode": "ROT", "pct": 74.0, "charms": 9, "days": 28, "victory": false},
+		{"name": "CHRIS_STAMPER", "score": 21400, "mode": "DIR", "pct": 58.0, "charms": 6, "days": 34, "victory": false},
+		{"name": "ULTIMATE", "score": 12800, "mode": "DIR", "pct": 36.0, "charms": 3, "days": 40, "victory": false},
+	]
 
 
 func start_new_game(data: KnightLoreData, rng_seed: int = -1, override_start_room: int = -1) -> void:
@@ -134,6 +150,7 @@ func start_new_game(data: KnightLoreData, rng_seed: int = -1, override_start_roo
 		current_room_id = 47
 
 	lives = int(ui_hud.get("starting_lives_total", STARTING_LIVES))
+	used_assist_mode = false
 	day_count = 1
 	is_night = false
 	is_wulf = false
@@ -392,6 +409,7 @@ func serialize_state() -> Dictionary:
 		"lives": lives,
 		"infinite_lives": infinite_lives,
 		"invulnerable": invulnerable,
+		"used_assist_mode": used_assist_mode,
 		"day_count": day_count,
 		"is_night": is_night,
 		"is_wulf": is_wulf,
@@ -417,6 +435,7 @@ func hydrate_state(data: Dictionary) -> bool:
 	lives = int(data.get("lives", STARTING_LIVES))
 	infinite_lives = bool(data.get("infinite_lives", false))
 	invulnerable = bool(data.get("invulnerable", false))
+	used_assist_mode = bool(data.get("used_assist_mode", false))
 	day_count = int(data.get("day_count", 1))
 	is_night = bool(data.get("is_night", false))
 	is_wulf = bool(data.get("is_wulf", false))
@@ -477,3 +496,43 @@ func get_rating_label() -> String:
 			return str((r_v as Dictionary).get("label", "POOR"))
 	const FALLBACK: Array[String] = ["POOR", "AVERAGE", "FAIR", "GOOD", "EXCELLENT", "MARVELLOUS", "HERO", "ADVENTURER"]
 	return FALLBACK[clampi(rating_idx, 0, FALLBACK.size() - 1)]
+
+
+func compute_score() -> int:
+	var base: int = visited_rooms.size() * 100 + charms_collected * 2000
+	if quest_completed:
+		base += 10000 + maxi(0, MAX_DAYS - day_count) * 500 + mini(maxi(lives, 0), 10) * 500
+	return clampi(base, 0, 100000)
+
+
+func is_eligible_for_global_leaderboard() -> bool:
+	return not used_assist_mode and not infinite_lives and not invulnerable
+
+
+func submit_high_score(player_name: String, mode_str: String) -> Dictionary:
+	var clean_name: String = KlLeaderboardClient.sanitize_name(player_name)
+	var clean_mode: String = "ROT" if mode_str == "ROT" else "DIR"
+	var entry := {
+		"name": clean_name,
+		"score": compute_score(),
+		"mode": clean_mode,
+		"pct": snappedf(float(get_quest_percent()), 0.1),
+		"charms": clampi(charms_collected, 0, TOTAL_CHARMS_REQUIRED),
+		"days": clampi(day_count, 1, MAX_DAYS),
+		"victory": quest_completed,
+	}
+	hall_of_fame.append(entry)
+	hall_of_fame.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var sa: int = int(a.get("score", 0))
+		var sb: int = int(b.get("score", 0))
+		if sa != sb:
+			return sa > sb
+		var pa: float = float(a.get("pct", 0.0))
+		var pb: float = float(b.get("pct", 0.0))
+		if not is_equal_approx(pa, pb):
+			return pa > pb
+		return int(a.get("days", MAX_DAYS)) < int(b.get("days", MAX_DAYS))
+	)
+	if hall_of_fame.size() > 10:
+		hall_of_fame.resize(10)
+	return entry

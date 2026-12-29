@@ -10,6 +10,8 @@ build/
 .env
 .env.*
 raw_assets/
+.wrangler/
+backend/cloudflare_worker/.wrangler/
 
 # Python Offline Tooling
 tools/.venv/

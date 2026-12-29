@@ -10,6 +10,7 @@ signal exit_game_requested()
 signal settings_requested()
 signal load_game_requested()
 signal prologue_requested()
+signal leaderboard_requested()
 
 const ZX_PALETTE: Dictionary = {
 	"0": Color(0.0, 0.0, 0.0),        # Black
@@ -49,6 +50,7 @@ var _start_btn: Button
 var _settings_btn: Button
 var _load_btn: Button
 var _prologue_btn: Button
+var _leaderboard_btn: Button
 var _exit_btn: Button
 
 
@@ -280,6 +282,12 @@ func _build_ui() -> void:
 	_load_btn.pressed.connect(_on_load_pressed)
 	sub_row.add_child(_load_btn)
 
+	_leaderboard_btn = Button.new()
+	_leaderboard_btn.text = "Leaderboard"
+	_leaderboard_btn.custom_minimum_size = Vector2(130, 36)
+	_leaderboard_btn.pressed.connect(_on_leaderboard_pressed)
+	sub_row.add_child(_leaderboard_btn)
+
 	_exit_btn = Button.new()
 	_exit_btn.text = "Exit Game [Esc]"
 	_exit_btn.custom_minimum_size = Vector2(240, 36)
@@ -474,6 +482,12 @@ func _on_prologue_pressed() -> void:
 	if _audio_mgr != null:
 		_audio_mgr.play_sfx("sfx_menu_select")
 	prologue_requested.emit()
+
+
+func _on_leaderboard_pressed() -> void:
+	if _audio_mgr != null:
+		_audio_mgr.play_sfx("sfx_menu_select")
+	leaderboard_requested.emit()
 
 
 func _on_exit_pressed() -> void:

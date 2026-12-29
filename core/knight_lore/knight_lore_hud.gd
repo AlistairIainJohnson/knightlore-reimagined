@@ -5,6 +5,11 @@ extends CanvasLayer
 ## (Day/Night Sky Dial & Sun/Moon form) parchment scrolls directly to the
 ## projected 3D play-area diagonal edges, scaling dynamically on viewport resize.
 
+signal score_submitted(player_name: String)
+signal end_retry_requested()
+signal end_title_requested()
+signal end_leaderboard_requested()
+
 class ScrollWingPanel extends Control:
 	var is_right: bool = false
 	var ui_scale: float = 1.0
@@ -227,6 +232,9 @@ var _end_overlay: PanelContainer
 var _end_title: Label
 var _end_body: Label
 var _end_stats: Label
+var _end_name_edit: LineEdit
+var _end_submit_btn: Button
+var _end_submit_status: Label
 var _end_prompt: Label
 
 var _bound_camera: Camera3D = null
@@ -457,10 +465,10 @@ func _build_ui() -> void:
 	_end_overlay.anchor_right = 0.5
 	_end_overlay.anchor_top = 0.5
 	_end_overlay.anchor_bottom = 0.5
-	_end_overlay.offset_left = -330.0
-	_end_overlay.offset_right = 330.0
-	_end_overlay.offset_top = -190.0
-	_end_overlay.offset_bottom = 190.0
+	_end_overlay.offset_left = -340.0
+	_end_overlay.offset_right = 340.0
+	_end_overlay.offset_top = -225.0
+	_end_overlay.offset_bottom = 225.0
 	_end_overlay.visible = false
 	var end_style := StyleBoxFlat.new()
 	end_style.bg_color = Color(0.05, 0.05, 0.08, 0.94)
@@ -478,22 +486,85 @@ func _build_ui() -> void:
 	var em := MarginContainer.new()
 	em.add_theme_constant_override("margin_left", 28)
 	em.add_theme_constant_override("margin_right", 28)
-	em.add_theme_constant_override("margin_top", 24)
-	em.add_theme_constant_override("margin_bottom", 24)
+	em.add_theme_constant_override("margin_top", 22)
+	em.add_theme_constant_override("margin_bottom", 22)
 	var ev := VBoxContainer.new()
 	ev.alignment = BoxContainer.ALIGNMENT_CENTER
-	ev.add_theme_constant_override("separation", 16)
+	ev.add_theme_constant_override("separation", 12)
 
 	_end_title = _make_label("GAME OVER", 30, Color(1.0, 0.85, 0.30))
 	_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_end_body = _make_label("", 17, Color(0.86, 0.92, 0.98))
+	_end_body = _make_label("", 16, Color(0.86, 0.92, 0.98))
 	_end_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_end_stats = _make_label("", 18, Color(0.42, 0.96, 0.88))
+	_end_stats = _make_label("", 17, Color(0.42, 0.96, 0.88))
 	_end_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_end_prompt = _make_label("Press [Enter] or [R] to Play Again", 16, Color(0.95, 0.95, 0.95))
+
+	var submit_row := HBoxContainer.new()
+	submit_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	submit_row.add_theme_constant_override("separation", 10)
+
+	var name_lbl := _make_label("Explorer Name:", 15, Color(0.95, 0.88, 0.72))
+	submit_row.add_child(name_lbl)
+
+	_end_name_edit = LineEdit.new()
+	_end_name_edit.name = "EndNameEdit"
+	_end_name_edit.text = "SABREMAN"
+	_end_name_edit.max_length = 12
+	_end_name_edit.custom_minimum_size = Vector2(180, 34)
+	_end_name_edit.text_submitted.connect(func(txt: String) -> void:
+		if _end_submit_btn != null and not _end_submit_btn.disabled:
+			_end_submit_btn.disabled = true
+			score_submitted.emit(txt)
+	)
+	submit_row.add_child(_end_name_edit)
+
+	_end_submit_btn = Button.new()
+	_end_submit_btn.name = "RecordScoreButton"
+	_end_submit_btn.text = "Record Score"
+	_end_submit_btn.custom_minimum_size = Vector2(140, 34)
+	_end_submit_btn.pressed.connect(func() -> void:
+		_end_submit_btn.disabled = true
+		score_submitted.emit(_end_name_edit.text if _end_name_edit != null else "SABREMAN")
+	)
+	submit_row.add_child(_end_submit_btn)
+
+	_end_submit_status = _make_label("", 13, Color(0.84, 0.88, 0.94))
+	_end_submit_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	var action_row := HBoxContainer.new()
+	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	action_row.add_theme_constant_override("separation", 12)
+
+	var retry_btn := Button.new()
+	retry_btn.text = "Play Again"
+	retry_btn.custom_minimum_size = Vector2(140, 36)
+	retry_btn.pressed.connect(func() -> void:
+		_end_overlay.visible = false
+		end_retry_requested.emit()
+	)
+	action_row.add_child(retry_btn)
+
+	var lb_btn := Button.new()
+	lb_btn.text = "Leaderboard"
+	lb_btn.custom_minimum_size = Vector2(140, 36)
+	lb_btn.pressed.connect(func() -> void:
+		end_leaderboard_requested.emit()
+	)
+	action_row.add_child(lb_btn)
+
+	var title_btn := Button.new()
+	title_btn.text = "Title Menu"
+	title_btn.custom_minimum_size = Vector2(140, 36)
+	title_btn.pressed.connect(func() -> void:
+		_end_overlay.visible = false
+		end_title_requested.emit()
+	)
+	action_row.add_child(title_btn)
+
+	_end_prompt = _make_label("Press [R] to Play Again", 14, Color(0.78, 0.82, 0.88))
 	_end_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	for c: Control in [_end_title, _end_body, _end_stats, _end_prompt]:
+	for c: Control in [_end_title, _end_body, _end_stats, submit_row, _end_submit_status, action_row, _end_prompt]:
 		ev.add_child(c)
 	em.add_child(ev)
 	_end_overlay.add_child(em)
@@ -715,13 +786,28 @@ func show_end_screen(victory: bool, session: KnightLoreSession, reason: String =
 		_end_title.add_theme_color_override("font_color", Color(1.0, 0.40, 0.35))
 		_end_body.text = "Melkhior's curse claims the dungeon.\nExplore rooms and deliver all 14 charms to Room 136!"
 
-	_end_stats.text = "DAYS ELAPSED: %d   |   QUEST COMPLETED: %d%%\nCHARMS COLLECTED: %d/14   |   OVERALL RATING: %s" % [
+	_end_stats.text = "SCORE: %06d   |   DAYS ELAPSED: %d   |   QUEST: %d%%\nCHARMS: %d/14   |   RATING: %s" % [
+		session.compute_score(),
 		session.day_count,
 		session.get_quest_percent(),
 		session.charms_collected,
 		session.get_rating_label()
 	]
+	if _end_submit_btn != null:
+		_end_submit_btn.disabled = false
+	if _end_submit_status != null:
+		_end_submit_status.text = ""
 	_end_overlay.visible = true
+
+
+func set_end_submit_status(msg: String, col: Color = Color(0.45, 0.94, 0.65)) -> void:
+	if _end_submit_status != null:
+		_end_submit_status.text = msg
+		_end_submit_status.add_theme_color_override("font_color", col)
+
+
+func is_name_input_focused() -> bool:
+	return _end_overlay != null and _end_overlay.visible and _end_name_edit != null and _end_name_edit.has_focus()
 
 
 func hide_end_screen() -> void:

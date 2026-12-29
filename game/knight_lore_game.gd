@@ -32,6 +32,10 @@ var _save_load_dialog: KnightLoreSaveLoadDialog
 var _map_dialog: KnightLoreMapDialog
 var _hint_dialog: KnightLoreHintDialog
 var _prologue_dialog: KnightLorePrologueDialog
+var _leaderboard_dialog: KnightLoreLeaderboardDialog
+var leaderboard_client: KlLeaderboardClient
+var _cached_leaderboard: Array = []
+var _cached_leaderboard_is_global: bool = false
 var _pending_start_settings: Dictionary = {}
 var _current_settings: Dictionary = {
 	"lives_mode": "normal",
@@ -43,6 +47,7 @@ var _current_settings: Dictionary = {
 	"skip_prologue": false
 }
 const SETTINGS_PATH := "user://settings.json"
+const HOF_PATH := "user://hall_of_fame.json"
 var _camera_mode: DioramaCameraRig.ProjectionMode = DioramaCameraRig.ProjectionMode.TRUE_ISOMETRIC
 var _use_rotational: bool = false
 var _transition_lock: bool = false
@@ -130,6 +135,10 @@ func _ready() -> void:
 
 	hud = KnightLoreHud.new()
 	hud.name = "KnightLoreHud"
+	hud.score_submitted.connect(_on_end_score_submitted)
+	hud.end_retry_requested.connect(_start_session)
+	hud.end_title_requested.connect(_on_return_to_main_menu)
+	hud.end_leaderboard_requested.connect(_on_open_leaderboard)
 	add_child(hud)
 
 	pause_menu = KnightLorePauseMenu.new()
@@ -156,6 +165,7 @@ func _ready() -> void:
 	main_menu.settings_requested.connect(_on_open_settings)
 	main_menu.load_game_requested.connect(_on_open_load_dialog)
 	main_menu.prologue_requested.connect(_on_open_prologue)
+	main_menu.leaderboard_requested.connect(_on_open_leaderboard)
 	add_child(main_menu)
 
 	_settings_dialog = KnightLoreSettingsDialog.new()
@@ -182,13 +192,27 @@ func _ready() -> void:
 	_prologue_dialog.closed.connect(_on_prologue_closed)
 	add_child(_prologue_dialog)
 
-	for modal: CanvasLayer in [pause_menu, _settings_dialog, _save_load_dialog, _map_dialog, _hint_dialog, _prologue_dialog]:
+	_leaderboard_dialog = KnightLoreLeaderboardDialog.new()
+	_leaderboard_dialog.set_audio_manager(audio_manager)
+	_leaderboard_dialog.refresh_requested.connect(_on_leaderboard_refresh)
+	add_child(_leaderboard_dialog)
+
+	for modal: CanvasLayer in [pause_menu, _settings_dialog, _save_load_dialog, _map_dialog, _hint_dialog, _prologue_dialog, _leaderboard_dialog]:
 		if modal != null:
 			modal.visibility_changed.connect(_sync_world_viewport_pause)
 
 	_load_settings_from_disk()
 
 	session = KnightLoreSession.new()
+	_load_hall_of_fame()
+	_cached_leaderboard = session.hall_of_fame.duplicate(true)
+
+	leaderboard_client = KlLeaderboardClient.new()
+	leaderboard_client.name = "KlLeaderboardClient"
+	add_child(leaderboard_client)
+	leaderboard_client.set_fallback_entries(session.hall_of_fame)
+	leaderboard_client.leaderboard_loaded.connect(_on_leaderboard_loaded)
+	leaderboard_client.score_submitted.connect(_on_leaderboard_score_submitted)
 	session.inventory_changed.connect(_on_inventory_changed)
 	session.charm_accepted.connect(_on_charm_accepted)
 	session.charm_rejected.connect(_on_charm_rejected)
@@ -225,6 +249,8 @@ func _ready() -> void:
 			_open_hint(session.current_room_id)
 		elif capture_dialog == "prologue" and _prologue_dialog != null:
 			_open_prologue()
+		elif capture_dialog == "leaderboard" and _leaderboard_dialog != null:
+			_leaderboard_dialog.open(_cached_leaderboard, _cached_leaderboard_is_global)
 		elif OS.get_environment("FILMATION_CAPTURE_PAUSE") == "1" and pause_menu != null:
 			pause_menu.open(_use_rotational, _camera_mode == DioramaCameraRig.ProjectionMode.DIMETRIC_2_1, false)
 		elif capture_end == "victory":
@@ -257,6 +283,8 @@ func _show_main_menu(show_splash: bool = true) -> void:
 		audio_manager.stop_ambience(0.4)
 	if score_sequencer != null and not score_sequencer.is_playing("menu"):
 		score_sequencer.play_cue("menu", true)
+	if leaderboard_client != null and DisplayServer.get_name() != "headless" and OS.get_environment("FILMATION_KL_NO_MENU") != "1" and OS.get_environment("FILMATION_CAPTURE_DIALOG").is_empty() and OS.get_environment("FILMATION_CAPTURE_END").is_empty():
+		leaderboard_client.fetch_leaderboard()
 
 
 func _on_menu_start_game(settings: Dictionary) -> void:
@@ -484,6 +512,7 @@ func _sync_world_viewport_pause() -> void:
 		or (_map_dialog != null and _map_dialog.visible)
 		or (_hint_dialog != null and _hint_dialog.visible)
 		or (_prologue_dialog != null and _prologue_dialog.visible)
+		or (_leaderboard_dialog != null and _leaderboard_dialog.visible)
 	)
 	_world_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if any_modal else SubViewport.UPDATE_WHEN_VISIBLE
 
@@ -658,7 +687,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					if hud != null:
 						hud.refresh_scroll_layout()
 		elif k.keycode == KEY_R:
-			if main_menu == null or not main_menu.visible:
+			if (main_menu == null or not main_menu.visible) and (hud == null or not hud.is_name_input_focused()):
 				_start_session()
 
 
@@ -681,7 +710,7 @@ func _physics_process(delta: float) -> void:
 	if session.quest_completed or session.game_over:
 		if player != null:
 			player.input_locked = true
-		if Input.is_action_just_pressed("interact"):
+		if Input.is_action_just_pressed("interact") and (hud == null or not hud.is_name_input_focused()):
 			_start_session()
 		return
 
@@ -1240,6 +1269,8 @@ func _apply_settings_to_session_and_player() -> void:
 					session.lives = KnightLoreSession.STARTING_LIVES
 				session.infinite_lives = false
 		session.invulnerable = bool(_current_settings.get("invulnerable", false))
+		if mode != "normal" or session.invulnerable or bool(_current_settings.get("jump_boost", false)):
+			session.used_assist_mode = true
 		_refresh_hud()
 
 	_sync_player_jump_params()
@@ -1275,6 +1306,93 @@ func _on_open_save_dialog() -> void:
 func _on_open_load_dialog() -> void:
 	if _save_load_dialog != null:
 		_save_load_dialog.open(false)
+
+
+func _on_open_leaderboard() -> void:
+	if _leaderboard_dialog == null:
+		return
+	_leaderboard_dialog.open(_cached_leaderboard, _cached_leaderboard_is_global)
+	if leaderboard_client != null and DisplayServer.get_name() != "headless":
+		_leaderboard_dialog.set_loading()
+		leaderboard_client.fetch_leaderboard()
+
+
+func _on_leaderboard_refresh() -> void:
+	if leaderboard_client != null:
+		leaderboard_client.fetch_leaderboard()
+
+
+func _on_leaderboard_loaded(entries: Array, is_global: bool) -> void:
+	_cached_leaderboard = entries.duplicate(true)
+	_cached_leaderboard_is_global = is_global
+	if _leaderboard_dialog != null and _leaderboard_dialog.visible:
+		_leaderboard_dialog.update_entries(_cached_leaderboard, _cached_leaderboard_is_global)
+
+
+func _on_leaderboard_score_submitted(success: bool, entries: Array, is_global: bool) -> void:
+	_cached_leaderboard = entries.duplicate(true)
+	_cached_leaderboard_is_global = is_global
+	if _leaderboard_dialog != null and _leaderboard_dialog.visible:
+		_leaderboard_dialog.update_entries(_cached_leaderboard, _cached_leaderboard_is_global)
+	if hud != null:
+		if success and is_global:
+			hud.set_end_submit_status("Recorded to Global Leaderboard!", Color(0.45, 0.96, 0.65))
+		else:
+			hud.set_end_submit_status("Recorded locally (offline).", Color(0.95, 0.84, 0.45))
+
+
+func _on_end_score_submitted(player_name: String) -> void:
+	if session == null:
+		return
+	var mode_str: String = "ROT" if _use_rotational else "DIR"
+	session.submit_high_score(player_name, mode_str)
+	_save_hall_of_fame()
+	if not _cached_leaderboard_is_global:
+		_cached_leaderboard = session.hall_of_fame.duplicate(true)
+	if leaderboard_client != null:
+		leaderboard_client.set_fallback_entries(session.hall_of_fame)
+		var jump_boost_active: bool = bool(_current_settings.get("jump_boost", false))
+		if session.is_eligible_for_global_leaderboard() and not jump_boost_active:
+			if hud != null:
+				hud.set_end_submit_status("Submitting to Global Leaderboard...", Color(0.84, 0.88, 0.94))
+			leaderboard_client.submit_score(
+				player_name,
+				session.compute_score(),
+				mode_str,
+				float(session.get_quest_percent()),
+				session.charms_collected,
+				session.day_count,
+				session.quest_completed
+			)
+		else:
+			if hud != null:
+				hud.set_end_submit_status("Recorded locally (assist settings active — global skipped).", Color(0.95, 0.84, 0.45))
+
+
+func _load_hall_of_fame() -> void:
+	if OS.get_environment("FILMATION_KL_NO_MENU") == "1" or not OS.get_environment("FILMATION_KL_ROOM").is_empty() or not OS.get_environment("FILMATION_CAPTURE_END").is_empty() or not OS.get_environment("FILMATION_CAPTURE_DIALOG").is_empty():
+		return
+	if not FileAccess.file_exists(HOF_PATH):
+		return
+	var f := FileAccess.open(HOF_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if parsed is Array and not (parsed as Array).is_empty():
+		session.hall_of_fame.clear()
+		for item: Variant in (parsed as Array):
+			if item is Dictionary:
+				session.hall_of_fame.append(item as Dictionary)
+
+
+func _save_hall_of_fame() -> void:
+	if session == null:
+		return
+	var f := FileAccess.open(HOF_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(session.hall_of_fame, "\t"))
+		f.close()
 
 
 func _toggle_map() -> void:
