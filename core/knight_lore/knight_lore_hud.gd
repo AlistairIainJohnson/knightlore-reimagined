@@ -219,6 +219,8 @@ var _day_night_dial: DayNightDial
 var _charms_label: Label
 var _lives_label: Label
 var _control_label: Label
+var _is_rotational: bool = false
+var _gamepad_prompts: bool = false
 
 var _slot_panels: Array[PanelContainer] = []
 var _slot_swatches: Array[ColorRect] = []
@@ -234,6 +236,7 @@ var _end_body: Label
 var _end_stats: Label
 var _end_name_edit: LineEdit
 var _end_submit_btn: Button
+var _end_retry_btn: Button
 var _end_submit_status: Label
 var _end_prompt: Label
 
@@ -525,6 +528,8 @@ func _build_ui() -> void:
 	_end_submit_btn.pressed.connect(func() -> void:
 		_end_submit_btn.disabled = true
 		score_submitted.emit(_end_name_edit.text if _end_name_edit != null else "SABREMAN")
+		if _end_retry_btn != null and _end_retry_btn.is_visible_in_tree():
+			_end_retry_btn.grab_focus()
 	)
 	submit_row.add_child(_end_submit_btn)
 
@@ -535,14 +540,14 @@ func _build_ui() -> void:
 	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	action_row.add_theme_constant_override("separation", 12)
 
-	var retry_btn := Button.new()
-	retry_btn.text = "Play Again"
-	retry_btn.custom_minimum_size = Vector2(140, 36)
-	retry_btn.pressed.connect(func() -> void:
+	_end_retry_btn = Button.new()
+	_end_retry_btn.text = "Play Again"
+	_end_retry_btn.custom_minimum_size = Vector2(140, 36)
+	_end_retry_btn.pressed.connect(func() -> void:
 		_end_overlay.visible = false
 		end_retry_requested.emit()
 	)
-	action_row.add_child(retry_btn)
+	action_row.add_child(_end_retry_btn)
 
 	var lb_btn := Button.new()
 	lb_btn.text = "Leaderboard"
@@ -761,9 +766,28 @@ func update_status(
 	var lives_txt: String = "LIVES INF" if lives >= KnightLoreSession.INFINITE_LIVES else ("LIVES %d" % maxi(lives, 0))
 	if _lives_label.text != lives_txt:
 		_lives_label.text = lives_txt
-	var ctrl_txt: String = "[Tab] %s  |  [P] Pause" % ("Rotational" if is_rotational else "Directional")
-	if _control_label.text != ctrl_txt:
+	_is_rotational = is_rotational
+	_refresh_prompts()
+
+
+## Switches the on-screen prompts between keyboard keys and controller buttons.
+func set_gamepad_prompts(enabled: bool) -> void:
+	_gamepad_prompts = enabled
+	_refresh_prompts()
+
+
+func _refresh_prompts() -> void:
+	var ctrl_txt: String = "[Tab] %s  |  [P] Pause" % ("Rotational" if _is_rotational else "Directional")
+	var end_txt: String = "Press [R] to Play Again"
+	if _gamepad_prompts:
+		ctrl_txt = "[%s] Map  |  [%s] Pause" % [
+			KlGamepad.button_name(JOY_BUTTON_BACK), KlGamepad.button_name(JOY_BUTTON_START)
+		]
+		end_txt = "D-pad to choose, [%s] to select" % KlGamepad.button_name(JOY_BUTTON_A)
+	if _control_label != null and _control_label.text != ctrl_txt:
 		_control_label.text = ctrl_txt
+	if _end_prompt != null and _end_prompt.text != end_txt:
+		_end_prompt.text = end_txt
 
 
 func update_inventory(slots: Array) -> void:
@@ -808,6 +832,14 @@ func set_end_submit_status(msg: String, col: Color = Color(0.45, 0.94, 0.65)) ->
 
 func is_name_input_focused() -> bool:
 	return _end_overlay != null and _end_overlay.visible and _end_name_edit != null and _end_name_edit.has_focus()
+
+
+func is_end_screen_visible() -> bool:
+	return _end_overlay != null and _end_overlay.visible
+
+
+func get_end_overlay() -> Control:
+	return _end_overlay
 
 
 func hide_end_screen() -> void:

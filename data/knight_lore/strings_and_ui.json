@@ -223,6 +223,10 @@
       {
         "heading": "EXPLORER CONTROLS",
         "detail": "WASD / Arrows to Move • Space to Jump • E / Enter to Pick Up & Drop • Shift to Pull Blocks • Esc / P to Pause • Tab to Toggle Rotational vs Directional Movement."
+      },
+      {
+        "heading": "GAME CONTROLLER",
+        "detail": "Left Stick to Move • D-pad to Walk along the Walls • A / Cross to Jump • X / Square to Pick Up & Drop • Hold a Shoulder Button to Pull Blocks • Y / Triangle for a Hint • View / Create for the Map • Menu / Options to Pause."
       }
     ],
     "dismiss_prompt": "PRESS SPACE OR ENTER TO ENTER THE CASTLE",

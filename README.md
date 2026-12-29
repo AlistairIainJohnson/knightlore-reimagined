@@ -48,6 +48,21 @@ Launching the project boots directly into **Knight Lore Reimagined** (`game/knig
 | Mute / Unmute Audio | `N` |
 | Quick Restart Session | `R` |
 
+### Game Controller
+
+Any controller Godot recognises works alongside the keyboard. On-screen prompts follow whichever was used last, and **View Controls** in the pause menu lists everything.
+
+| Action | PlayStation | Xbox |
+|---|---|---|
+| Move | Left stick / D-pad (each direction walks along one wall) | Left stick / D-pad (each direction walks along one wall) |
+| Jump / Select in Menus | Cross | A |
+| Drop / Pick Up Item | Square | X |
+| Grab & Pull Pushable Blocks | Hold L1, R1, L2 or R2 | Hold LB, RB, LT or RT |
+| Back in Menus | Circle | B |
+| Room Hint & Solver | Triangle | Y |
+| World Map Overlay | Create | View |
+| Pause Menu | Options | Menu |
+
 ### Developer & Debug Launch Options
 
 Run from the project root with environment variables to jump straight into a specific room or state (bypassing the title screen):

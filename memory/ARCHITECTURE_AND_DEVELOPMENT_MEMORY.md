@@ -488,3 +488,15 @@ When initiating a new Filmation reimagining (e.g. *Alien 8*):
   - `KnightLoreSession.compute_score()` scores visited rooms (`×100`), charms (`×2000`), and victory/day/life bonuses (clamped `0..100000`).
   - **Assist-Mode Guard**: `KnightLoreSession.is_eligible_for_global_leaderboard()` and `KnightLoreGame._on_end_score_submitted()` skip global submission (recording locally only) whenever `used_assist_mode`, `infinite_lives`, `invulnerable`, or `jump_boost` is active.
   - Verified by `tests/test_leaderboard.gd` (**112/112 GUT tests** across 17 scripts, `4,286` assertions).
+
+---
+
+## 13. Game Controller Support (PR #7 Merged)
+
+- **Input & Movement (`core/input/kl_gamepad.gd`, `core/player/player_controller.gd`)**:
+  - `KlGamepad` registers Xbox/PlayStation SDL bindings alongside keyboard actions (`jump`, `interact`, `grab_pull`, `ui_accept`, D-pad/left-stick axes).
+  - `dpad_to_input()` rotates D-pad directions 45° clockwise to walk along isometric walls; `stick_to_input()` compensates for `DioramaCameraRig.get_pitch_deg()` foreshortening and snaps within `20°` to wall axes.
+- **Menu Navigation, Prompts & Controls Screen (`game/ui/kl_gamepad_director.gd`, `game/ui/kl_controls_dialog.gd`, `game/ui/knight_lore_map_dialog.gd`)**:
+  - `KlGamepadDirector` tracks last-used device (switching HUD/menu prompts between keyboard and PlayStation/Xbox button names), navigates all menus/dialogs including `KnightLoreLeaderboardDialog` and the End Screen overlay, supports D-pad room selection on `KnightLoreMapDialog`, and auto-pauses on controller disconnect.
+  - `KlControlsDialog` (`View Controls...` in Pause Menu) lists keyboard + controller bindings.
+  - Verified by `tests/test_kl_gamepad.gd` (**122/122 GUT tests** across 18 scripts, `4,346` assertions).

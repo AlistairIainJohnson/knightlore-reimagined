@@ -33,6 +33,8 @@ var _map_dialog: KnightLoreMapDialog
 var _hint_dialog: KnightLoreHintDialog
 var _prologue_dialog: KnightLorePrologueDialog
 var _leaderboard_dialog: KnightLoreLeaderboardDialog
+var _controls_dialog: KlControlsDialog
+var _gamepad: KlGamepadDirector
 var leaderboard_client: KlLeaderboardClient
 var _cached_leaderboard: Array = []
 var _cached_leaderboard_is_global: bool = false
@@ -155,6 +157,7 @@ func _ready() -> void:
 	pause_menu.map_requested.connect(_on_pause_map_requested)
 	pause_menu.hint_requested.connect(_on_pause_hint_requested)
 	pause_menu.prologue_requested.connect(_on_open_prologue)
+	pause_menu.controls_requested.connect(_on_open_controls)
 	add_child(pause_menu)
 
 	main_menu = KnightLoreMainMenu.new()
@@ -197,9 +200,23 @@ func _ready() -> void:
 	_leaderboard_dialog.refresh_requested.connect(_on_leaderboard_refresh)
 	add_child(_leaderboard_dialog)
 
-	for modal: CanvasLayer in [pause_menu, _settings_dialog, _save_load_dialog, _map_dialog, _hint_dialog, _prologue_dialog, _leaderboard_dialog]:
+	_controls_dialog = KlControlsDialog.new()
+	add_child(_controls_dialog)
+
+	for modal: CanvasLayer in [pause_menu, _settings_dialog, _save_load_dialog, _map_dialog, _hint_dialog, _prologue_dialog, _leaderboard_dialog, _controls_dialog]:
 		if modal != null:
 			modal.visibility_changed.connect(_sync_world_viewport_pause)
+
+	_gamepad = KlGamepadDirector.new()
+	_gamepad.get_active_menu = _get_active_menu
+	_gamepad.is_run_over = _is_run_over
+	_gamepad.device_changed.connect(_on_gamepad_device_changed)
+	_gamepad.pause_pressed.connect(_toggle_pause)
+	_gamepad.map_pressed.connect(_toggle_map)
+	_gamepad.hint_pressed.connect(func() -> void: _toggle_hint(session.current_room_id if session != null else 136))
+	_gamepad.play_again_pressed.connect(_start_session)
+	_gamepad.connection_lost.connect(_on_gamepad_connection_lost)
+	add_child(_gamepad)
 
 	_load_settings_from_disk()
 
@@ -513,6 +530,7 @@ func _sync_world_viewport_pause() -> void:
 		or (_hint_dialog != null and _hint_dialog.visible)
 		or (_prologue_dialog != null and _prologue_dialog.visible)
 		or (_leaderboard_dialog != null and _leaderboard_dialog.visible)
+		or (_controls_dialog != null and _controls_dialog.visible)
 	)
 	_world_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if any_modal else SubViewport.UPDATE_WHEN_VISIBLE
 
@@ -656,11 +674,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 			if pause_menu != null and (main_menu == null or not main_menu.visible):
-				var is_dim: bool = (_camera_mode == DioramaCameraRig.ProjectionMode.DIMETRIC_2_1)
-				var is_mut: bool = audio_manager.muted if audio_manager != null else false
-				pause_menu.toggle(_use_rotational, is_dim, is_mut)
-				if audio_manager != null:
-					audio_manager.play_sfx("sfx_pause_toggle")
+				_toggle_pause()
 				get_viewport().set_input_as_handled()
 				return
 		elif k.keycode == KEY_M:
@@ -689,6 +703,54 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif k.keycode == KEY_R:
 			if (main_menu == null or not main_menu.visible) and (hud == null or not hud.is_name_input_focused()):
 				_start_session()
+
+
+func _toggle_pause() -> void:
+	if pause_menu == null:
+		return
+	var is_dim: bool = (_camera_mode == DioramaCameraRig.ProjectionMode.DIMETRIC_2_1)
+	var is_mut: bool = audio_manager.muted if audio_manager != null else false
+	pause_menu.toggle(_use_rotational, is_dim, is_mut)
+	if audio_manager != null:
+		audio_manager.play_sfx("sfx_pause_toggle")
+
+
+## The topmost open menu or dialog, or null during play.
+func _get_active_menu() -> Node:
+	for menu: Node in [_controls_dialog, _leaderboard_dialog, _prologue_dialog, _hint_dialog, _map_dialog, _save_load_dialog, _settings_dialog, pause_menu, main_menu]:
+		if menu != null and bool(menu.get("visible")):
+			return menu
+	if hud != null and hud.is_end_screen_visible():
+		return hud.get_end_overlay()
+	return null
+
+
+func _on_open_controls() -> void:
+	_controls_dialog.open(_has_controller())
+
+
+func _has_controller() -> bool:
+	return _gamepad.using_gamepad or not Input.get_connected_joypads().is_empty()
+
+
+func _is_run_over() -> bool:
+	return session != null and (session.game_over or session.quest_completed) and not _victory_sequence_active
+
+
+func _on_gamepad_device_changed(using_gamepad: bool) -> void:
+	if hud != null:
+		hud.set_gamepad_prompts(using_gamepad)
+	if main_menu != null:
+		main_menu.set_gamepad_prompts(using_gamepad)
+	if _controls_dialog != null and _controls_dialog.visible:
+		_controls_dialog.refresh(_has_controller())
+
+
+func _on_gamepad_connection_lost() -> void:
+	if hud != null:
+		hud.show_toast("Controller disconnected", 2.5)
+	if pause_menu != null and not pause_menu.visible:
+		_toggle_pause()
 
 
 func _physics_process(delta: float) -> void:
