@@ -50,7 +50,7 @@ Launching the project boots directly into **Knight Lore Reimagined** (`game/knig
 
 ### Game Controller
 
-Any controller Godot recognises works alongside the keyboard. On-screen prompts follow whichever was used last.
+Any controller Godot recognises works alongside the keyboard. On-screen prompts follow whichever was used last, and **View Controls** in the pause menu lists everything.
 
 | Action | PlayStation | Xbox |
 |---|---|---|
