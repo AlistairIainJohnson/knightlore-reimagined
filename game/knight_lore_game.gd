@@ -208,6 +208,8 @@ func _ready() -> void:
 		# Show the 3D viewport immediately for direct-launch / capture modes.
 		if _world_viewport_container != null:
 			_world_viewport_container.visible = true
+		if room_container != null:
+			room_container.process_mode = Node.PROCESS_MODE_INHERIT
 		if score_sequencer != null:
 			score_sequencer.stop_cue(0.0)
 		_start_session()
@@ -249,6 +251,8 @@ func _show_main_menu(show_splash: bool = true) -> void:
 	# Hide the 3D world so it does not render behind the menu.
 	if _world_viewport_container != null:
 		_world_viewport_container.visible = false
+	if room_container != null:
+		room_container.process_mode = Node.PROCESS_MODE_DISABLED
 	if audio_manager != null:
 		audio_manager.stop_ambience(0.4)
 	if score_sequencer != null and not score_sequencer.is_playing("menu"):
@@ -272,6 +276,8 @@ func _execute_start_game(settings: Dictionary) -> void:
 	# Restore the 3D world display now that gameplay is starting.
 	if _world_viewport_container != null:
 		_world_viewport_container.visible = true
+	if room_container != null:
+		room_container.process_mode = Node.PROCESS_MODE_INHERIT
 	var c_mode: String = str(settings.get("control_mode", "directional"))
 	_use_rotational = (c_mode == "rotational")
 	var cam_m: String = str(settings.get("camera_mode", "true_isometric"))
@@ -324,6 +330,8 @@ func _on_return_to_main_menu() -> void:
 
 
 func _start_session() -> void:
+	if room_container != null:
+		room_container.process_mode = Node.PROCESS_MODE_INHERIT
 	if hud != null:
 		hud.hide_end_screen()
 	var env_room_str: String = OS.get_environment("FILMATION_KL_ROOM")
@@ -637,22 +645,26 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 		elif k.keycode == KEY_N:
-			if audio_manager != null:
+			if (main_menu == null or not main_menu.visible) and audio_manager != null:
 				var m: bool = audio_manager.toggle_mute()
 				if hud != null:
 					hud.show_toast("Sound: %s" % ("OFF" if m else "ON"), 1.2)
 		elif k.keycode == KEY_F1:
-			_camera_mode = DioramaCameraRig.ProjectionMode.DIMETRIC_2_1 if _camera_mode == DioramaCameraRig.ProjectionMode.TRUE_ISOMETRIC else DioramaCameraRig.ProjectionMode.TRUE_ISOMETRIC
-			var cam_rig: DioramaCameraRig = current_build.get("camera_rig") as DioramaCameraRig
-			if cam_rig != null:
-				cam_rig.set_projection_mode(_camera_mode)
-				if hud != null:
-					hud.refresh_scroll_layout()
+			if main_menu == null or not main_menu.visible:
+				_camera_mode = DioramaCameraRig.ProjectionMode.DIMETRIC_2_1 if _camera_mode == DioramaCameraRig.ProjectionMode.TRUE_ISOMETRIC else DioramaCameraRig.ProjectionMode.TRUE_ISOMETRIC
+				var cam_rig: DioramaCameraRig = current_build.get("camera_rig") as DioramaCameraRig
+				if cam_rig != null:
+					cam_rig.set_projection_mode(_camera_mode)
+					if hud != null:
+						hud.refresh_scroll_layout()
 		elif k.keycode == KEY_R:
-			_start_session()
+			if main_menu == null or not main_menu.visible:
+				_start_session()
 
 
 func _physics_process(delta: float) -> void:
+	if main_menu != null and main_menu.visible:
+		return
 	if _transition_cooldown > 0.0:
 		_transition_cooldown = maxf(0.0, _transition_cooldown - delta)
 	if _invuln_timer > 0.0:
@@ -1380,6 +1392,8 @@ func _on_load_game_selected(slot_idx: int, slot_path: String) -> void:
 			main_menu.visible = false
 		if _world_viewport_container != null:
 			_world_viewport_container.visible = true
+		if room_container != null:
+			room_container.process_mode = Node.PROCESS_MODE_INHERIT
 		if hud != null:
 			hud.visible = true
 			hud.show_toast("Game Loaded from Slot %d!" % slot_idx, 2.5)

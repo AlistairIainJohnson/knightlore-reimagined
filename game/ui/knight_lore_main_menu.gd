@@ -55,6 +55,7 @@ var _exit_btn: Button
 func _init() -> void:
 	name = "KnightLoreMainMenu"
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func bind_audio(p_mgr: ZxAudioManager, p_seq: KlScoreSequencer) -> void:
@@ -126,6 +127,7 @@ func _build_ui() -> void:
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.color = Color(0.06, 0.03, 0.02, 1.0)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 
 	# Full-screen illustrated background parchment

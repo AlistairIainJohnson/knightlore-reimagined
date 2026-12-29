@@ -3,7 +3,7 @@
     "136": {
       "title": "Melkhior's Cauldron Hub",
       "challenge": "The central nexus of the castle where Melkhior's great cauldron bubbles with eldritch energy.",
-      "solution": "Observe the rising spirit bubbles to discern which charm Melkhior demands. Collect the matching item from across the castle and drop it directly into the cauldron ([Shift] to drop) to advance the ritual.",
+      "solution": "Observe the rising spirit bubbles to discern which charm Melkhior demands. Collect the matching item from across the castle and drop it directly into the cauldron ([E / Enter] to drop) to advance the ritual.",
       "warning": "Werewolf form cannot safely approach Melkhior; green repel spells guard the chamber at night. Return in Human form by day to deliver charms.",
       "form_synergy": "Human form is welcomed by the wizard. If night falls while carrying an item, seek shelter until dawn."
     },
@@ -66,14 +66,14 @@
     "16": {
       "title": "The Northern Spiked Precipice",
       "challenge": "A sheer precipice with high masonry ledges (3.0m elevation) guarded by falling spiked balls.",
-      "solution": "This chamber is primarily designed as a one-way descent when journeying North from Room 32. From the high southern ledge, hop across the masonry platforms while timing past falling spiked balls, then drop down to the ground floor exit. Scaling back up from ground level to the South archway requires carrying charms in your inventory from neighboring rooms and drop-climbing ([Shift]) to build stepping stones.",
+      "solution": "This chamber is primarily designed as a one-way descent when journeying North from Room 32. From the high southern ledge, hop across the masonry platforms while timing past falling spiked balls, then drop down to the ground floor exit. Scaling back up from ground level to the South archway requires carrying charms in your inventory from neighboring rooms and drop-climbing ([E / Enter]) to build stepping stones.",
       "warning": "The ground-level floor has no built-in masonry steps to the 2.25m ledges. Do not drop down unless you intend to journey northward.",
       "form_synergy": "Werewolf form allows wider diagonal leaps across the high ledges to bypass falling spiked spheres."
     },
     "168": {
       "title": "The Isolated Pillar Relic",
       "challenge": "A sacred charm rests high atop the isolated eastern stone pillar (3.0m elevation). The three high pillars are separated by 3.0-meter chasms over floor spikes that exceed standard jump distance.",
-      "solution": "Do not attempt to leap across the yawning chasm between the high pillars — the gap cannot be cleared with a normal jump. Instead, walk along the safe ground floor directly to the base of the eastern pillar. Drop-climb two carried charms from your inventory ([Shift]) at the pillar's foot to build a two-step staircase, then hop up to claim the relic.",
+      "solution": "Do not attempt to leap across the yawning chasm between the high pillars — the gap cannot be cleared with a normal jump. Instead, walk along the safe ground floor directly to the base of the eastern pillar. Drop-climb two carried charms from your inventory ([E / Enter]) at the pillar's foot to build a two-step staircase, then hop up to claim the relic.",
       "warning": "Stepping off the high western pillar will drop you straight into the iron spike traps below.",
       "form_synergy": "If 'Jump Boost' is enabled in Settings, Werewolf form can leap directly across the chasm; otherwise, ground-floor drop-climbing is the intended solution."
     },

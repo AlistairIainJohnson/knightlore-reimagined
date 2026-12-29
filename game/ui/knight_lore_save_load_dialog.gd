@@ -181,3 +181,12 @@ func _on_cancel_pressed() -> void:
 func _play_click() -> void:
 	if _audio_mgr != null:
 		_audio_mgr.play_sfx("sfx_menu_select")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if (event as InputEventKey).keycode == KEY_ESCAPE:
+			_on_cancel_pressed()
+			get_viewport().set_input_as_handled()

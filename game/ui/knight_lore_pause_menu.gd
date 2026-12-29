@@ -254,3 +254,29 @@ func _on_restart_pressed() -> void:
 func _on_menu_pressed() -> void:
 	close()
 	return_to_menu_requested.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var k: InputEventKey = event as InputEventKey
+		match k.keycode:
+			KEY_ESCAPE, KEY_P:
+				_on_resume_pressed()
+				get_viewport().set_input_as_handled()
+			KEY_M:
+				_on_map_pressed()
+				get_viewport().set_input_as_handled()
+			KEY_H:
+				_on_hint_pressed()
+				get_viewport().set_input_as_handled()
+			KEY_TAB:
+				_on_control_pressed()
+				get_viewport().set_input_as_handled()
+			KEY_N:
+				_on_sound_pressed()
+				get_viewport().set_input_as_handled()
+			KEY_R:
+				_on_restart_pressed()
+				get_viewport().set_input_as_handled()
