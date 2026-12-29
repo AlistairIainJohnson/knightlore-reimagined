@@ -111,13 +111,27 @@
       "source_or_url": "https://en.wikipedia.org/wiki/Knight_Lore"
     },
     {
+      "id": "knight_lore_reimagined_code",
+      "category": "Engine, Gameplay & Tooling Source Code",
+      "name": "Knight Lore Reimagined — Modern 3D Filmation Engine & Tools",
+      "creators": [
+        "Alistair Johnson"
+      ],
+      "license": "MIT License",
+      "license_url": "LICENSE",
+      "copyright": "Copyright (c) 2026 Alistair Johnson",
+      "usage_in_project": "Original GDScript 2.0 runtime, GLSL cutaway/floor shaders, Python asset/audio pipelines, and automated verification/test suites (core/, game/, tools/, scripts/, schemas/, tests/).",
+      "source_or_url": "https://github.com/AlistairIainJohnson/knightlore-reimagined"
+    },
+    {
       "id": "orchestral_scores_reimagined",
       "category": "Music Production & Arrangement",
       "name": "Knight Lore Reimagined Orchestral Soundtrack",
       "creators": [
         "Alistair Johnson"
       ],
-      "license": "Project Proprietary / Creative Commons BY-NC 4.0",
+      "license": "Creative Commons BY-NC 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
       "usage_in_project": "Full symphonic contrapuntal arrangements rendered offline via FluidSynth (score_menu.ogg, score_start_game.ogg, score_gameplay_day.ogg, score_gameplay_night.ogg, score_game_over.ogg, score_game_complete.ogg in assets/audio/music/).",
       "source_or_url": "tools/audio_pipeline/compose_score.py"
     },
@@ -128,7 +142,8 @@
       "creators": [
         "Alistair Johnson"
       ],
-      "license": "Project Proprietary / Creative Commons BY-NC 4.0",
+      "license": "Creative Commons BY-NC 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
       "usage_in_project": "Procedurally synthesized 30-second stereo ambience loops (woodland day/night, dungeon) and 24 acoustic foley effects (footsteps, landings, block scrapes, iron gates, magic sparkles) in assets/audio/ambience/ and assets/audio/sfx/.",
       "source_or_url": "tools/audio_pipeline/render_soundscapes.py"
     },
@@ -140,7 +155,8 @@
         "Alistair Johnson"
       ],
       "tooling": "Blender 5.3.0 headless procedural sculpt & normalization pipeline",
-      "license": "Project Proprietary / Creative Commons BY-NC 4.0",
+      "license": "Creative Commons BY-NC 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
       "usage_in_project": "41 PBR .glb assets spanning 17-bone rigged characters (Sabreman Explorer, Werewolf, Melkhior Wizard, Sentinel), architecture (masonry panels, arches, lintels), interactive props, and 7 quest charms.",
       "source_or_url": "assets/asset_manifest.json"
     },
@@ -151,7 +167,8 @@
       "creators": [
         "Alistair Johnson"
       ],
-      "license": "Project Proprietary / Creative Commons BY-NC 4.0",
+      "license": "Creative Commons BY-NC 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
       "usage_in_project": "Aged parchment background texture (assets/ui/background.webp) and defringed medieval illuminated logo (assets/ui/knight_lore_reimagined_logo.png).",
       "source_or_url": "assets/ui/"
     },
