@@ -22,6 +22,7 @@ const ZX_PALETTE: Dictionary = {
 	"7": Color(1.0, 1.0, 1.0),        # White
 }
 
+const KEYBOARD_STATUS := "Press Space or Enter to Enter the Castle. Tab in-game to switch controls."
 const BACKGROUND_PATH := "res://assets/ui/background.webp"
 const LOGO_PATH := "res://assets/ui/knight_lore_reimagined_logo.png"
 
@@ -154,7 +155,7 @@ func _build_ui() -> void:
 
 	_press_key_label = Label.new()
 	_press_key_label.name = "PressAnyKeyLabel"
-	_press_key_label.text = "PRESS ANY KEY TO START"
+	_press_key_label.text = "PRESS ANY KEY OR BUTTON TO START"
 	_press_key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_press_key_label.anchor_left = 0.0
 	_press_key_label.anchor_right = 1.0
@@ -290,7 +291,7 @@ func _build_ui() -> void:
 	vbox.add_child(_exit_btn)
 
 	_status_label = Label.new()
-	_status_label.text = "Press Space or Enter to Enter the Castle. Tab in-game to switch controls."
+	_status_label.text = KEYBOARD_STATUS
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_label.add_theme_font_size_override("font_size", 12)
 	_status_label.add_theme_color_override("font_color", Color(0.72, 0.78, 0.88))
@@ -311,6 +312,32 @@ func set_splash_active(active: bool) -> void:
 	if _bg_tex_rect != null:
 		_bg_tex_rect.modulate = Color.WHITE
 	_layout_logo(active)
+
+
+func is_splash_active() -> bool:
+	return _splash_active
+
+
+func dismiss_splash() -> void:
+	_dismiss_splash()
+
+
+func start_game() -> void:
+	_on_start_pressed()
+
+
+func get_default_focus() -> Control:
+	return _start_btn
+
+
+## Shows controller or keyboard prompts under the menu.
+func set_gamepad_prompts(enabled: bool) -> void:
+	if _status_label == null:
+		return
+	if enabled:
+		_status_label.text = "D-pad or stick to choose, %s to select, %s to start." % [KlGamepad.button_name(JOY_BUTTON_A), KlGamepad.button_name(JOY_BUTTON_START)]
+	else:
+		_status_label.text = KEYBOARD_STATUS
 
 
 func _dismiss_splash() -> void:
